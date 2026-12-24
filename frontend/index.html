@@ -1,1 +1,359 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080b14">
+  <meta name="description" content="SUPER ONE X - Binary Trading Intelligence Platform">
+  <title>SUPER ONE X | Binary Trading Intelligence</title>
+
+  <link rel="stylesheet" href="style.css">
+
+  <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+
+<body>
+  <div class="app-shell">
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">S</div>
+        <div class="brand-text">
+          <h1>SUPER ONE <span>X</span></h1>
+          <p>ADVANCED TRADING INTELLIGENCE</p>
+        </div>
+      </div>
+
+      <div class="connection-status">
+        <span class="status-dot" id="connectionDot"></span>
+        <span id="connectionStatus">CONNECTING</span>
+      </div>
+    </header>
+
+    <main class="dashboard">
+
+      <section class="welcome-section">
+        <div>
+          <p class="eyebrow">BINARY MARKET TERMINAL</p>
+          <h2>Trading Dashboard</h2>
+          <p class="muted">Real-time market intelligence and analysis</p>
+        </div>
+
+        <div class="market-clock">
+          <strong id="marketClock">--:--:--</strong>
+          <small>LOCAL TIME</small>
+        </div>
+      </section>
+
+      <section class="overview-grid">
+        <article class="overview-card">
+          <span>MARKET STATUS</span>
+          <strong id="marketStatus">WAITING</strong>
+          <small>Live data connection</small>
+        </article>
+
+        <article class="overview-card">
+          <span>ACTIVE PAIRS</span>
+          <strong id="activePairs">0</strong>
+          <small>Provider-supported assets</small>
+        </article>
+
+        <article class="overview-card">
+          <span>ENGINE STATUS</span>
+          <strong id="engineStatus">STANDBY</strong>
+          <small>Signal analysis</small>
+        </article>
+      </section>
+
+      <section class="panel market-selector">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">CONFIGURATION</p>
+            <h3>MARKET SELECTION</h3>
+          </div>
+          <span class="section-indicator">MARKET</span>
+        </div>
+
+        <label for="marketType">Market category</label>
+        <select id="marketType">
+          <option value="crypto">Cryptocurrency</option>
+          <option value="forex">Forex</option>
+          <option value="stocks">Stocks</option>
+          <option value="commodities">Commodities</option>
+          <option value="indices">Indices</option>
+          <option value="otc">OTC</option>
+        </select>
+
+        <label for="assetSelect">Trading instrument</label>
+        <select id="assetSelect">
+          <option value="">Waiting for provider catalogue...</option>
+        </select>
+
+        <p class="helper-text" id="assetInfo">
+          Only verified instruments supplied by the connected data provider will be displayed.
+        </p>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="section-heading chart-heading">
+          <div>
+            <p class="eyebrow">MARKET MONITOR</p>
+            <h3>LIVE CANDLE CHART</h3>
+            <p class="muted" id="chartAsset">Select an instrument</p>
+          </div>
+
+          <div class="chart-price">
+            <strong id="currentPrice">--</strong>
+            <span id="priceChange">Awaiting data</span>
+          </div>
+        </div>
+
+        <div class="timeframe-list" id="timeframeList">
+          <button type="button" class="timeframe active" data-timeframe="1m">1M</button>
+          <button type="button" class="timeframe" data-timeframe="5m">5M</button>
+          <button type="button" class="timeframe" data-timeframe="15m">15M</button>
+          <button type="button" class="timeframe" data-timeframe="30m">30M</button>
+          <button type="button" class="timeframe" data-timeframe="1h">1H</button>
+          <button type="button" class="timeframe" data-timeframe="4h">4H</button>
+          <button type="button" class="timeframe" data-timeframe="1d">1D</button>
+        </div>
+
+        <div class="chart-container" id="chart">
+          <div class="chart-placeholder" id="chartPlaceholder">
+            <span class="placeholder-icon">◈</span>
+            <strong>AWAITING LIVE MARKET DATA</strong>
+            <p>Connect a supported data provider to display candles.</p>
+          </div>
+        </div>
+
+        <div class="candle-details">
+          <div>
+            <span>OPEN</span>
+            <strong id="candleOpen">--</strong>
+          </div>
+          <div>
+            <span>HIGH</span>
+            <strong id="candleHigh">--</strong>
+          </div>
+          <div>
+            <span>LOW</span>
+            <strong id="candleLow">--</strong>
+          </div>
+          <div>
+            <span>CLOSE</span>
+            <strong id="candleClose">--</strong>
+          </div>
+        </div>
+
+        <div class="countdown-row">
+          <span>LIVE CANDLE COUNTDOWN</span>
+          <strong id="candleCountdown">--:--</strong>
+        </div>
+      </section>
+
+      <section class="panel signal-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">INTELLIGENCE ENGINE</p>
+            <h3>ADVANCED BINARY SIGNAL</h3>
+          </div>
+          <span class="engine-status" id="signalEngineStatus">STANDBY</span>
+        </div>
+
+        <div class="signal-result wait" id="signalResult">
+          <div class="signal-symbol" id="signalSymbol">—</div>
+          <div>
+            <strong id="signalDirection">WAIT</strong>
+            <p id="signalDescription">Waiting for verified market analysis</p>
+          </div>
+        </div>
+
+        <div class="signal-metrics">
+          <div>
+            <span>PROBABILITY</span>
+            <strong id="signalProbability">--%</strong>
+          </div>
+          <div>
+            <span>EXPIRY</span>
+            <strong id="signalExpiry">1 MIN</strong>
+          </div>
+          <div>
+            <span>ENTRY WINDOW</span>
+            <strong id="entryWindow">--</strong>
+          </div>
+        </div>
+
+        <div class="signal-note" id="signalReason">
+          No confirmed signal. The engine will display WAIT until sufficient live data and confirmation are available.
+        </div>
+      </section>
+
+      <section class="panel pre-candle-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">ADVANCE ANALYSIS</p>
+            <h3>PRE-CANDLE CHECKPOINT</h3>
+          </div>
+          <span class="section-indicator">PRE-LIVE</span>
+        </div>
+
+        <div class="pre-candle-grid">
+          <div>
+            <span>NEXT CANDLE</span>
+            <strong id="nextCandleTime">--:--:--</strong>
+          </div>
+          <div>
+            <span>CHECKPOINT</span>
+            <strong id="preCandleCheckpoint">--</strong>
+          </div>
+          <div>
+            <span>ENTRY STATUS</span>
+            <strong id="preCandleStatus">WAITING</strong>
+          </div>
+        </div>
+
+        <p class="helper-text" id="preCandleNote">
+          Pre-candle analysis will activate after verified candle data is available.
+        </p>
+      </section>
+
+      <section class="panel prediction-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PROBABILITY MODEL</p>
+            <h3>NEXT CANDLE PREDICTION</h3>
+          </div>
+          <span class="muted">ESTIMATES</span>
+        </div>
+
+        <div class="prediction-grid">
+          <div class="prediction-card call-card">
+            <span>CALL PROBABILITY</span>
+            <strong id="callProbability">--%</strong>
+            <div class="probability-track">
+              <div id="callProbabilityBar"></div>
+            </div>
+          </div>
+
+          <div class="prediction-card put-card">
+            <span>PUT PROBABILITY</span>
+            <strong id="putProbability">--%</strong>
+            <div class="probability-track">
+              <div id="putProbabilityBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <p class="helper-text" id="predictionNote">
+          Probability estimates require sufficient historical and live market data.
+        </p>
+      </section>
+
+      <section class="panel scanner-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">MARKET DISCOVERY</p>
+            <h3>PAIR SUITABILITY SCANNER</h3>
+          </div>
+          <span id="scannerStatus">STANDBY</span>
+        </div>
+
+        <div class="scanner-header">
+          <span>INSTRUMENT</span>
+          <span>CONDITION</span>
+          <span>SUITABILITY</span>
+        </div>
+
+        <div id="scannerList">
+          <p class="empty-state">Waiting for supported instruments and live market data.</p>
+        </div>
+      </section>
+
+      <section class="panel history-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">SIGNAL RECORDS</p>
+            <h3>SIGNAL HISTORY</h3>
+          </div>
+          <span id="historyCount">0 RECORDS</span>
+        </div>
+
+        <div class="history-header">
+          <span>TIME</span>
+          <span>ASSET</span>
+          <span>SIGNAL</span>
+          <span>RESULT</span>
+        </div>
+
+        <div id="signalHistory">
+          <p class="empty-state">No completed signal records yet.</p>
+        </div>
+      </section>
+
+      <section class="panel performance-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">PERFORMANCE TRACKER</p>
+            <h3>ANALYTICS & PAPER TESTING</h3>
+          </div>
+          <span class="muted">STATISTICS</span>
+        </div>
+
+        <div class="performance-grid">
+          <div>
+            <span>TOTAL SIGNALS</span>
+            <strong id="totalSignals">0</strong>
+          </div>
+          <div>
+            <span>WINS</span>
+            <strong id="totalWins">0</strong>
+          </div>
+          <div>
+            <span>LOSSES</span>
+            <strong id="totalLosses">0</strong>
+          </div>
+          <div>
+            <span>WIN RATE</span>
+            <strong id="winRate">--%</strong>
+          </div>
+        </div>
+
+        <p class="helper-text" id="performanceNote">
+          Statistics will be calculated from recorded and evaluated signals. No simulated results.
+        </p>
+      </section>
+
+      <section class="panel alert-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">NOTIFICATION CENTRE</p>
+            <h3>TELEGRAM ALERTS</h3>
+          </div>
+          <span id="alertStatus">NOT CONNECTED</span>
+        </div>
+
+        <p class="helper-text">
+          Automatic pre-candle and confirmed signal alerts will be enabled after secure Telegram bot configuration.
+        </p>
+
+        <div class="alert-settings">
+          <label for="alertToggle">Signal notifications</label>
+          <input type="checkbox" id="alertToggle" disabled>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-brand">SUPER ONE <span>X</span></div>
+      <p>BINARY TRADING INTELLIGENCE PLATFORM</p>
+      <p>Signals are probabilistic estimates, not guaranteed outcomes.</p>
+      <p>Display-only system. No broker order execution.</p>
+    </footer>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
