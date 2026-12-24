@@ -1,1 +1,1337 @@
 
+"use strict";
+
+/*
+ * SUPER ONE X
+ * Binary Market Intelligence - Frontend
+ *
+ * Live source: Binance public Spot market data.
+ * No API key required.
+ *
+ * Important:
+ * - Crypto instruments only in this initial version.
+ * - Forex, stocks and OTC are not fabricated.
+ * - Signals are rule-based research estimates.
+ * - No guaranteed accuracy or profit.
+ */
+
+const CONFIG = {
+  REST_URL: "https://data-api.binance.vision",
+  WS_URL: "wss://data-stream.binance.vision:443/ws/",
+  DEFAULT_SYMBOL: "BTCUSDT",
+  DEFAULT_INTERVAL: "1m",
+  HISTORY_LIMIT: 200,
+  STALE_AFTER_MS: 15000,
+  RECONNECT_DELAY_MS: 4000,
+  MAX_HISTORY_RECORDS: 50
+};
+
+const INTERVALS = {
+  "1m": { milliseconds: 60000, label: "1 MIN" },
+  "3m": { milliseconds: 180000, label: "3 MIN" },
+  "5m": { milliseconds: 300000, label: "5 MIN" },
+  "15m": { milliseconds: 900000, label: "15 MIN" },
+  "30m": { milliseconds: 1800000, label: "30 MIN" },
+  "1h": { milliseconds: 3600000, label: "1 HOUR" },
+  "2h": { milliseconds: 7200000, label: "2 HOURS" },
+  "4h": { milliseconds: 14400000, label: "4 HOURS" },
+  "1d": { milliseconds: 86400000, label: "1 DAY" }
+};
+
+const state = {
+  market: "crypto",
+  symbol: CONFIG.DEFAULT_SYMBOL,
+  interval: CONFIG.DEFAULT_INTERVAL,
+  candles: [],
+  chart: null,
+  candleSeries: null,
+  socket: null,
+  reconnectTimer: null,
+  clockTimer: null,
+  staleTimer: null,
+  history: [],
+  pendingPaperSignal: null,
+  lastSignalCandleTime: null,
+  lastMessageTime: null,
+  connected: false,
+  loading: false,
+  chartReady: false,
+  supportedSymbols: [],
+  requestController: null
+};
+
+const $ = (id) => document.getElementById(id);
+
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = String(value);
+}
+
+function setConnection(connected, message) {
+  state.connected = connected;
+
+  setText("connectionStatus", message);
+  setText("marketStatus", connected ? "LIVE" : "OFFLINE");
+
+  const dot = $("connectionDot");
+  if (dot) {
+    dot.style.background = connected ? "#00e6a0" : "#ff496c";
+    dot.style.boxShadow = connected
+      ? "0 0 12px #00e6a0"
+      : "0 0 12px #ff496c";
+  }
+}
+
+function showNotice(message) {
+  setText("assetInfo", message);
+}
+
+function formatPrice(value) {
+  if (!Number.isFinite(Number(value))) return "--";
+
+  const number = Number(value);
+
+  return number.toLocaleString("en-US", {
+    minimumFractionDigits: number < 1 ? 5 : 2,
+    maximumFractionDigits: number < 1 ? 8 : 4
+  });
+}
+
+function formatTime(timestamp) {
+  return new Date(timestamp).toLocaleTimeString("en-IN", {
+    hour12: false
+  });
+}
+
+function getIntervalMilliseconds() {
+  return INTERVALS[state.interval]?.milliseconds || 60000;
+}
+
+async function fetchJSON(url) {
+  const response = await fetch(url, {
+    method: "GET",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json"
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error("Market API returned HTTP " + response.status);
+  }
+
+  return response.json();
+}
+
+/* ----------------------------------
+   CHART INITIALIZATION
+---------------------------------- */
+
+function initializeChart() {
+  const container = $("chart");
+
+  if (!container) return;
+
+  if (!window.LightweightCharts) {
+    showChartError("Chart library could not load. Check internet connection.");
+    return;
+  }
+
+  try {
+    state.chart = LightweightCharts.createChart(container, {
+      width: container.clientWidth,
+      height: container.clientHeight,
+      layout: {
+        background: { color: "#080e19" },
+        textColor: "#8292aa"
+      },
+      grid: {
+        vertLines: { color: "#142035" },
+        horzLines: { color: "#142035" }
+      },
+      rightPriceScale: {
+        borderColor: "#1d2b43"
+      },
+      timeScale: {
+        borderColor: "#1d2b43",
+        timeVisible: true,
+        secondsVisible: false
+      },
+      crosshair: {
+        mode: LightweightCharts.CrosshairMode.Normal
+      }
+    });
+
+    state.candleSeries = state.chart.addCandlestickSeries({
+      upColor: "#00d99a",
+      downColor: "#ff496c",
+      borderUpColor: "#00d99a",
+      borderDownColor: "#ff496c",
+      wickUpColor: "#00d99a",
+      wickDownColor: "#ff496c"
+    });
+
+    state.chartReady = true;
+
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(() => {
+        if (!state.chart) return;
+
+        state.chart.applyOptions({
+          width: container.clientWidth,
+          height: container.clientHeight
+        });
+      });
+
+      observer.observe(container);
+    }
+
+  } catch (error) {
+    console.error("Chart initialization failed:", error);
+    showChartError("Unable to initialize chart.");
+  }
+}
+
+function showChartError(message) {
+  const placeholder = $("chartPlaceholder");
+
+  if (placeholder) {
+    placeholder.style.display = "flex";
+    placeholder.textContent = message;
+  }
+}
+
+function hideChartPlaceholder() {
+  const placeholder = $("chartPlaceholder");
+
+  if (placeholder) {
+    placeholder.style.display = "none";
+  }
+}
+
+/* ----------------------------------
+   MARKET CATALOGUE
+---------------------------------- */
+
+async function loadMarketCatalogue() {
+  const selector = $("assetSelect");
+
+  if (!selector) return;
+
+  selector.innerHTML = '<option value="">Loading instruments...</option>';
+
+  try {
+    const result = await fetchJSON(
+      CONFIG.REST_URL + "/api/v3/exchangeInfo?permissions=SPOT"
+    );
+
+    if (!result.symbols || !Array.isArray(result.symbols)) {
+      throw new Error("Invalid instrument catalogue");
+    }
+
+    const available = result.symbols.filter((item) => {
+      return (
+        item.status === "TRADING" &&
+        item.quoteAsset === "USDT" &&
+        item.isSpotTradingAllowed !== false
+      );
+    });
+
+    const preferred = [
+      "BTCUSDT",
+      "ETHUSDT",
+      "BNBUSDT",
+      "SOLUSDT",
+      "XRPUSDT",
+      "DOGEUSDT",
+      "ADAUSDT",
+      "TRXUSDT",
+      "LINKUSDT",
+      "AVAXUSDT"
+    ];
+
+    available.sort((a, b) => {
+      const aIndex = preferred.indexOf(a.symbol);
+      const bIndex = preferred.indexOf(b.symbol);
+
+      if (aIndex === -1 && bIndex === -1) {
+        return a.symbol.localeCompare(b.symbol);
+      }
+
+      if (aIndex === -1) return 1;
+      if (bIndex === -1) return -1;
+
+      return aIndex - bIndex;
+    });
+
+    state.supportedSymbols = available.map((item) => item.symbol);
+
+    selector.innerHTML = "";
+
+    available.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.symbol;
+      option.textContent = item.symbol;
+      selector.appendChild(option);
+    });
+
+    if (state.supportedSymbols.includes(CONFIG.DEFAULT_SYMBOL)) {
+      state.symbol = CONFIG.DEFAULT_SYMBOL;
+    } else {
+      state.symbol = state.supportedSymbols[0] || "";
+    }
+
+    selector.value = state.symbol;
+
+    setText("activePairs", state.supportedSymbols.length);
+    showNotice(
+      "Binance Spot instruments loaded. Only provider-supported USDT pairs are listed."
+    );
+
+    if (state.symbol) {
+      await changeInstrument(state.symbol);
+    }
+
+  } catch (error) {
+    console.error("Catalogue error:", error);
+
+    selector.innerHTML =
+      '<option value="">Market catalogue unavailable</option>';
+
+    setConnection(false, "DATA UNAVAILABLE");
+
+    showNotice(
+      "Unable to load verified instruments. Check connection and retry."
+    );
+  }
+}
+
+/* ----------------------------------
+   MARKET CATEGORY
+---------------------------------- */
+
+function handleMarketChange() {
+  const selector = $("marketType");
+  if (!selector) return;
+
+  state.market = selector.value;
+
+  if (state.market !== "crypto") {
+    stopSocket();
+
+    state.candles = [];
+    state.pendingPaperSignal = null;
+
+    setConnection(false, "SOURCE UNAVAILABLE");
+    setText("engineStatus", "STANDBY");
+    setText("signalEngineStatus", "STANDBY");
+
+    setText("signalDirection", "WAIT");
+    setText("signalDescription", "No verified provider connected");
+    setText("signalProbability", "--%");
+    setText("callProbability", "--%");
+    setText("putProbability", "--%");
+
+    setText("chartAsset", "No supported instrument");
+    setText("currentPrice", "--");
+
+    showNotice(
+      "This category has no verified live feed configured yet. Forex, stocks and OTC will remain unavailable until a suitable provider is connected."
+    );
+
+    showChartError("No verified data source for this market category.");
+
+    return;
+  }
+
+  loadMarketCatalogue();
+}
+
+/* ----------------------------------
+   HISTORICAL CANDLES
+---------------------------------- */
+
+function normalizeKline(row) {
+  return {
+    time: Math.floor(Number(row[0]) / 1000),
+    open: Number(row[1]),
+    high: Number(row[2]),
+    low: Number(row[3]),
+    close: Number(row[4]),
+    volume: Number(row[5]),
+    closeTime: Number(row[6]),
+    closed: Number(row[6]) < Date.now()
+  };
+}
+
+async function loadCandles() {
+  if (!state.symbol || state.market !== "crypto") return;
+
+  state.loading = true;
+
+  try {
+    const url =
+      CONFIG.REST_URL +
+      "/api/v3/klines?symbol=" +
+      encodeURIComponent(state.symbol) +
+      "&interval=" +
+      encodeURIComponent(state.interval) +
+      "&limit=" +
+      CONFIG.HISTORY_LIMIT;
+
+    const rows = await fetchJSON(url);
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error("No candle data returned");
+    }
+
+    state.candles = rows.map(normalizeKline);
+
+    if (state.candleSeries) {
+      const chartData = state.candles.map((candle) => ({
+        time: candle.time,
+        open: candle.open,
+        high: candle.high,
+        low: candle.low,
+        close: candle.close
+      }));
+
+      state.candleSeries.setData(chartData);
+      state.chart.timeScale().fitContent();
+    }
+
+    hideChartPlaceholder();
+
+    state.lastMessageTime = Date.now();
+
+    updateLatestCandle();
+    updateSignalAnalysis();
+
+    setConnection(true, "LIVE DATA");
+    setText("engineStatus", "ANALYZING");
+    setText("signalEngineStatus", "RULE-BASED");
+
+  } catch (error) {
+    console.error("Candle loading error:", error);
+
+    setConnection(false, "DATA ERROR");
+
+    showChartError(
+      "Market candles unavailable. No simulated data will be displayed."
+    );
+
+    showNotice(error.message);
+
+  } finally {
+    state.loading = false;
+  }
+}
+
+/* ----------------------------------
+   LIVE WEBSOCKET
+---------------------------------- */
+
+function stopSocket() {
+  if (state.reconnectTimer) {
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = null;
+  }
+
+  if (state.socket) {
+    state.socket.onopen = null;
+    state.socket.onmessage = null;
+    state.socket.onerror = null;
+    state.socket.onclose = null;
+
+    state.socket.close();
+    state.socket = null;
+  }
+}
+
+function connectSocket() {
+  stopSocket();
+
+  if (!state.symbol || state.market !== "crypto") return;
+
+  const stream =
+    state.symbol.toLowerCase() +
+    "@kline_" +
+    state.interval;
+
+  const socket = new WebSocket(CONFIG.WS_URL + stream);
+
+  state.socket = socket;
+
+  socket.onopen = () => {
+    if (state.socket !== socket) return;
+
+    setConnection(true, "LIVE STREAM");
+    state.lastMessageTime = Date.now();
+  };
+
+  socket.onmessage = (event) => {
+    if (state.socket !== socket) return;
+
+    try {
+      const message = JSON.parse(event.data);
+
+      if (!message.k) return;
+
+      const k = message.k;
+
+      const candle = {
+        time: Math.floor(Number(k.t) / 1000),
+        open: Number(k.o),
+        high: Number(k.h),
+        low: Number(k.l),
+        close: Number(k.c),
+        volume: Number(k.v),
+        closeTime: Number(k.T),
+        closed: Boolean(k.x)
+      };
+
+      state.lastMessageTime = Date.now();
+
+      receiveLiveCandle(candle);
+
+    } catch (error) {
+      console.error("WebSocket message error:", error);
+    }
+  };
+
+  socket.onerror = () => {
+    if (state.socket !== socket) return;
+
+    setConnection(false, "STREAM ERROR");
+  };
+
+  socket.onclose = () => {
+    if (state.socket !== socket) return;
+
+    setConnection(false, "RECONNECTING");
+
+    state.reconnectTimer = setTimeout(() => {
+      connectSocket();
+    }, CONFIG.RECONNECT_DELAY_MS);
+  };
+}
+
+function receiveLiveCandle(candle) {
+  const last = state.candles[state.candles.length - 1];
+
+  if (!last) {
+    state.candles.push(candle);
+  } else if (candle.time === last.time) {
+    const wasClosed = last.closed;
+
+    Object.assign(last, candle);
+
+    if (!wasClosed && candle.closed) {
+      handleClosedCandle(candle);
+    }
+
+  } else if (candle.time > last.time) {
+    if (!last.closed) {
+      last.closed = true;
+      handleClosedCandle(last);
+    }
+
+    state.candles.push(candle);
+
+    if (state.candles.length > CONFIG.HISTORY_LIMIT) {
+      state.candles.shift();
+    }
+  } else {
+    return;
+  }
+
+  if (state.candleSeries) {
+    state.candleSeries.update({
+      time: candle.time,
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close
+    });
+  }
+
+  hideChartPlaceholder();
+  updateLatestCandle();
+  updateSignalAnalysis();
+}
+
+/* ----------------------------------
+   CANDLE DISPLAY
+---------------------------------- */
+
+function updateLatestCandle() {
+  const candle = state.candles[state.candles.length - 1];
+
+  if (!candle) return;
+
+  setText("chartAsset", state.symbol + " · " + state.interval);
+  setText("currentPrice", formatPrice(candle.close));
+
+  setText("candleOpen", formatPrice(candle.open));
+  setText("candleHigh", formatPrice(candle.high));
+  setText("candleLow", formatPrice(candle.low));
+  setText("candleClose", formatPrice(candle.close));
+
+  const change = candle.close - candle.open;
+  const percent = candle.open
+    ? (change / candle.open) * 100
+    : 0;
+
+  const priceChange = $("priceChange");
+
+  if (priceChange) {
+    priceChange.textContent =
+      (change >= 0 ? "+" : "") +
+      percent.toFixed(3) +
+      "%";
+
+    priceChange.style.color =
+      change >= 0 ? "#00e6a0" : "#ff496c";
+  }
+}
+
+/* ----------------------------------
+   TECHNICAL INDICATORS
+---------------------------------- */
+
+function calculateEMA(values, period) {
+  if (values.length < period) return null;
+
+  const multiplier = 2 / (period + 1);
+
+  let ema = values
+    .slice(0, period)
+    .reduce((sum, value) => sum + value, 0) / period;
+
+  for (let i = period; i < values.length; i++) {
+    ema = values[i] * multiplier + ema * (1 - multiplier);
+  }
+
+  return ema;
+}
+
+function calculateRSI(values, period = 14) {
+  if (values.length <= period) return null;
+
+  let gains = 0;
+  let losses = 0;
+
+  for (let i = values.length - period; i < values.length; i++) {
+    const difference = values[i] - values[i - 1];
+
+    if (difference > 0) {
+      gains += difference;
+    } else {
+      losses += Math.abs(difference);
+    }
+  }
+
+  const averageGain = gains / period;
+  const averageLoss = losses / period;
+
+  if (averageLoss === 0) return 100;
+
+  const relativeStrength = averageGain / averageLoss;
+
+  return 100 - 100 / (1 + relativeStrength);
+}
+
+function calculateAverageVolume(candles, period = 20) {
+  if (candles.length < period) return null;
+
+  const values = candles.slice(-period).map((item) => item.volume);
+
+  return values.reduce((sum, value) => sum + value, 0) / period;
+}
+
+/*
+ * This is a transparent rule-based directional score.
+ * It is NOT a statistically calibrated win probability.
+ */
+
+function analyseCandles() {
+  const closedCandles = state.candles.filter((item) => item.closed);
+
+  if (closedCandles.length < 40) {
+    return {
+      direction: "WAIT",
+      score: 50,
+      call: 50,
+      put: 50,
+      reason: "At least 40 completed candles are required for initial analysis."
+    };
+  }
+
+  const closes = closedCandles.map((item) => item.close);
+
+  const ema9 = calculateEMA(closes, 9);
+  const ema21 = calculateEMA(closes, 21);
+  const rsi = calculateRSI(closes, 14);
+
+  const last = closedCandles[closedCandles.length - 1];
+  const previous = closedCandles[closedCandles.length - 2];
+
+  const averageVolume = calculateAverageVolume(closedCandles, 20);
+
+  if (
+    ema9 === null ||
+    ema21 === null ||
+    rsi === null ||
+    !last ||
+    !previous
+  ) {
+    return {
+      direction: "WAIT",
+      score: 50,
+      call: 50,
+      put: 50,
+      reason: "Insufficient indicator data."
+    };
+  }
+
+  const bullishTrend = ema9 > ema21;
+  const bearishTrend = ema9 < ema21;
+
+  const bullishMomentum = last.close > previous.close;
+  const bearishMomentum = last.close < previous.close;
+
+  const aboveFastEMA = last.close > ema9;
+  const belowFastEMA = last.close < ema9;
+
+  const volumeValid =
+    averageVolume !== null &&
+    last.volume >= averageVolume * 0.5;
+
+  const trendStrength =
+    Math.abs((ema9 - ema21) / ema21) * 100;
+
+  let direction = "WAIT";
+  let score = 50;
+  let reason = "Trend and momentum are not sufficiently aligned.";
+
+  if (
+    bullishTrend &&
+    bullishMomentum &&
+    aboveFastEMA &&
+    rsi >= 52 &&
+    rsi <= 68 &&
+    volumeValid
+  ) {
+    direction = "CALL";
+
+    score = Math.min(
+      75,
+      55 +
+      Math.min(trendStrength * 4, 10) +
+      Math.min((rsi - 52) * 0.35, 5) +
+      5
+    );
+
+    reason =
+      "Bullish EMA alignment, positive momentum, RSI confirmation and volume check passed.";
+
+  } else if (
+    bearishTrend &&
+    bearishMomentum &&
+    belowFastEMA &&
+    rsi >= 32 &&
+    rsi <= 48 &&
+    volumeValid
+  ) {
+    direction = "PUT";
+
+    score = Math.min(
+      75,
+      55 +
+      Math.min(trendStrength * 4, 10) +
+      Math.min((48 - rsi) * 0.35, 5) +
+      5
+    );
+
+    reason =
+      "Bearish EMA alignment, negative momentum, RSI confirmation and volume check passed.";
+  }
+
+  const call = direction === "CALL" ? score : 100 - score;
+  const put = 100 - call;
+
+  return {
+    direction,
+    score: Math.round(score),
+    call: Math.round(call),
+    put: Math.round(put),
+    rsi: Number(rsi.toFixed(2)),
+    ema9,
+    ema21,
+    reason
+  };
+}
+
+/* ----------------------------------
+   SIGNAL DISPLAY
+---------------------------------- */
+
+function updateSignalAnalysis() {
+  if (state.market !== "crypto") return;
+
+  const analysis = analyseCandles();
+
+  const result = $("signalResult");
+
+  if (result) {
+    result.classList.remove("call", "put", "wait");
+    result.classList.add(analysis.direction.toLowerCase());
+  }
+
+  setText("signalDirection", analysis.direction);
+
+  setText(
+    "signalDescription",
+    analysis.direction === "WAIT"
+      ? "No confirmed directional setup"
+      : "Rule-based directional setup detected"
+  );
+
+  setText(
+    "signalSymbol",
+    analysis.direction === "CALL"
+      ? "↑"
+      : analysis.direction === "PUT"
+        ? "↓"
+        : "—"
+  );
+
+  setText(
+    "signalProbability",
+    analysis.direction === "WAIT"
+      ? "--%"
+      : analysis.score + "%"
+  );
+
+  setText("callProbability", analysis.call + "%");
+  setText("putProbability", analysis.put + "%");
+
+  const callBar = $("callProbabilityBar");
+  const putBar = $("putProbabilityBar");
+
+  if (callBar) callBar.style.width = analysis.call + "%";
+  if (putBar) putBar.style.width = analysis.put + "%";
+
+  setText("signalReason", analysis.reason);
+
+  setText(
+    "signalExpiry",
+    INTERVALS[state.interval]?.label || "--"
+  );
+
+  setText(
+    "engineStatus",
+    state.candles.length >= 40 ? "ANALYZING" : "WARMING UP"
+  );
+
+  setText("signalEngineStatus", "RULE-BASED");
+
+  setText(
+    "predictionNote",
+    "Directional model scores are heuristic estimates, not validated probabilities or guarantees. RSI: " +
+    (analysis.rsi ?? "--")
+  );
+
+  const labels = document.querySelectorAll(
+    ".prediction-card span"
+  );
+
+  if (labels.length >= 2) {
+    labels[0].textContent = "CALL MODEL SCORE";
+    labels[1].textContent = "PUT MODEL SCORE";
+  }
+
+  const probabilityLabel = document.querySelector(
+    ".signal-metrics div span"
+  );
+
+  if (probabilityLabel) {
+    probabilityLabel.textContent = "MODEL SCORE";
+  }
+
+  updatePreCandleDisplay();
+
+  updateScanner(analysis);
+}
+
+/* ----------------------------------
+   PRE-CANDLE DISPLAY
+---------------------------------- */
+
+function updatePreCandleDisplay() {
+  const candle = state.candles[state.candles.length - 1];
+
+  if (!candle) return;
+
+  const duration = getIntervalMilliseconds();
+
+  const candleEnd = candle.time * 1000 + duration;
+
+  const remaining = Math.max(0, candleEnd - Date.now());
+
+  const seconds = Math.floor(remaining / 1000);
+
+  setText(
+    "nextCandleTime",
+    formatTime(candleEnd)
+  );
+
+  setText(
+    "preCandleCheckpoint",
+    seconds <= 5
+      ? "FINAL CHECK"
+      : seconds + " SEC"
+  );
+
+  setText(
+    "preCandleStatus",
+    seconds <= 5
+      ? "CHECKING"
+      : "MONITORING"
+  );
+
+  setText(
+    "preCandleNote",
+    "Live candle monitoring is active. The next candle is not confirmed until its opening. Directional estimates can change."
+  );
+
+  const minutes = Math.floor(seconds / 60);
+  const restSeconds = seconds % 60;
+
+  setText(
+    "candleCountdown",
+    String(minutes).padStart(2, "0") +
+    ":" +
+    String(restSeconds).padStart(2, "0")
+  );
+}
+
+/* ----------------------------------
+   PAPER SIGNAL HISTORY
+---------------------------------- */
+
+function loadSavedHistory() {
+  try {
+    const stored = localStorage.getItem("super_one_x_history");
+
+    state.history = stored ? JSON.parse(stored) : [];
+
+    if (!Array.isArray(state.history)) {
+      state.history = [];
+    }
+
+  } catch {
+    state.history = [];
+  }
+
+  renderHistory();
+  renderPerformance();
+}
+
+function saveHistory() {
+  try {
+    localStorage.setItem(
+      "super_one_x_history",
+      JSON.stringify(state.history.slice(0, CONFIG.MAX_HISTORY_RECORDS))
+    );
+  } catch (error) {
+    console.warn("History could not be saved:", error);
+  }
+}
+
+function recordSignal(analysis, candle) {
+  if (
+    analysis.direction === "WAIT" ||
+    state.lastSignalCandleTime === candle.time
+  ) {
+    return;
+  }
+
+  state.lastSignalCandleTime = candle.time;
+
+  state.pendingPaperSignal = {
+    id: String(candle.time) + state.symbol,
+    time: candle.time,
+    symbol: state.symbol,
+    direction: analysis.direction,
+    entryPrice: candle.close,
+    result: "PENDING"
+  };
+
+  state.history.unshift(state.pendingPaperSignal);
+
+  state.history = state.history.slice(
+    0,
+    CONFIG.MAX_HISTORY_RECORDS
+  );
+
+  saveHistory();
+  renderHistory();
+  renderPerformance();
+}
+
+function evaluatePaperSignal(candle) {
+  const pending = state.pendingPaperSignal;
+
+  if (!pending || candle.time <= pending.time) return;
+
+  let result = "DRAW";
+
+  if (
+    pending.direction === "CALL" &&
+    candle.close > pending.entryPrice
+  ) {
+    result = "WIN";
+  } else if (
+    pending.direction === "PUT" &&
+    candle.close < pending.entryPrice
+  ) {
+    result = "WIN";
+  } else if (candle.close !== pending.entryPrice) {
+    result = "LOSS";
+  }
+
+  const record = state.history.find(
+    (item) => item.id === pending.id
+  );
+
+  if (record) {
+    record.result = result;
+    record.exitPrice = candle.close;
+  }
+
+  state.pendingPaperSignal = null;
+
+  saveHistory();
+  renderHistory();
+  renderPerformance();
+}
+
+function handleClosedCandle(candle) {
+  evaluatePaperSignal(candle);
+
+  const analysis = analyseCandles();
+
+  recordSignal(analysis, candle);
+}
+
+function renderHistory() {
+  const container = $("signalHistory");
+
+  if (!container) return;
+
+  setText("historyCount", state.history.length + " RECORDS");
+
+  if (!state.history.length) {
+    container.innerHTML =
+      '<p class="empty-state">No completed signal records yet.</p>';
+
+    return;
+  }
+
+  container.innerHTML = "";
+
+  state.history.slice(0, 20).forEach((item) => {
+    const row = document.createElement("div");
+
+    row.style.display = "grid";
+    row.style.gridTemplateColumns = "1fr 1.2fr .8fr .8fr";
+    row.style.gap = "5px";
+    row.style.padding = "12px 5px";
+    row.style.borderBottom = "1px solid #1d2b43";
+    row.style.fontSize = "10px";
+
+    const values = [
+      formatTime(item.time * 1000),
+      item.symbol,
+      item.direction,
+      item.result
+    ];
+
+    values.forEach((value, index) => {
+      const cell = document.createElement("span");
+      cell.textContent = value;
+
+      if (index === 2) {
+        cell.style.color =
+          item.direction === "CALL" ? "#00e6a0" : "#ff496c";
+      }
+
+      if (index === 3) {
+        cell.style.color =
+          item.result === "WIN"
+            ? "#00e6a0"
+            : item.result === "LOSS"
+              ? "#ff496c"
+              : "#ffc857";
+      }
+
+      row.appendChild(cell);
+    });
+
+    container.appendChild(row);
+  });
+}
+
+function renderPerformance() {
+  const total = state.history.filter(
+    (item) => item.result !== "PENDING"
+  );
+
+  const wins = total.filter(
+    (item) => item.result === "WIN"
+  ).length;
+
+  const losses = total.filter(
+    (item) => item.result === "LOSS"
+  ).length;
+
+  const evaluated = wins + losses;
+
+  const rate = evaluated
+    ? (wins / evaluated) * 100
+    : null;
+
+  setText("totalSignals", total.length);
+  setText("totalWins", wins);
+  setText("totalLosses", losses);
+
+  setText(
+    "winRate",
+    rate === null ? "--%" : rate.toFixed(1) + "%"
+  );
+
+  setText(
+    "performanceNote",
+    "Paper direction test based on subsequent Binance candle closes. It does not represent broker payout or binary-market execution."
+  );
+}
+
+/* ----------------------------------
+   PAIR SUITABILITY
+---------------------------------- */
+
+function updateScanner(analysis) {
+  const container = $("scannerList");
+
+  if (!container) return;
+
+  setText("scannerStatus", "SELECTED PAIR");
+
+  container.innerHTML = "";
+
+  const row = document.createElement("div");
+
+  row.style.display = "grid";
+  row.style.gridTemplateColumns = "1.2fr 1fr 1fr";
+  row.style.gap = "8px";
+  row.style.padding = "13px 5px";
+  row.style.fontSize = "10px";
+
+  const values = [
+    state.symbol,
+    analysis.direction,
+    analysis.direction === "WAIT"
+      ? "NOT CONFIRMED"
+      : "RULES ALIGNED"
+  ];
+
+  values.forEach((value) => {
+    const cell = document.createElement("span");
+    cell.textContent = value;
+
+    if (value === "CALL" || value === "RULES ALIGNED") {
+      cell.style.color = "#00e6a0";
+    }
+
+    if (value === "PUT") {
+      cell.style.color = "#ff496c";
+    }
+
+    if (value === "WAIT" || value === "NOT CONFIRMED") {
+      cell.style.color = "#ffc857";
+    }
+
+    row.appendChild(cell);
+  });
+
+  container.appendChild(row);
+
+  const note = document.createElement("p");
+  note.className = "helper-text";
+  note.textContent =
+    "Initial version analyses the selected instrument only. Full multi-pair scanning will be added after market data testing.";
+
+  container.appendChild(note);
+}
+
+/* ----------------------------------
+   INSTRUMENT / TIMEFRAME CHANGE
+---------------------------------- */
+
+async function changeInstrument(symbol) {
+  if (!symbol || !state.supportedSymbols.includes(symbol)) {
+    showNotice("Select an instrument from the verified catalogue.");
+    return;
+  }
+
+  state.symbol = symbol;
+  state.candles = [];
+  state.pendingPaperSignal = null;
+  state.lastSignalCandleTime = null;
+
+  stopSocket();
+
+  setText("chartAsset", symbol + " · " + state.interval);
+  setText("currentPrice", "--");
+
+  setText("signalDirection", "WAIT");
+  setText("signalProbability", "--%");
+  setText("callProbability", "--%");
+  setText("putProbability", "--%");
+
+  setText("candleOpen", "--");
+  setText("candleHigh", "--");
+  setText("candleLow", "--");
+  setText("candleClose", "--");
+
+  setConnection(false, "LOADING DATA");
+
+  await loadCandles();
+
+  if (state.candles.length) {
+    connectSocket();
+  }
+}
+
+async function changeTimeframe(interval) {
+  if (!INTERVALS[interval]) return;
+
+  state.interval = interval;
+
+  document.querySelectorAll(".timeframe").forEach((button) => {
+    button.classList.toggle(
+      "active",
+      button.dataset.timeframe === interval
+    );
+  });
+
+  setText("signalExpiry", INTERVALS[interval].label);
+
+  await changeInstrument(state.symbol);
+}
+
+/* ----------------------------------
+   CLOCK AND STALE DATA CHECK
+---------------------------------- */
+
+function startClock() {
+  if (state.clockTimer) {
+    clearInterval(state.clockTimer);
+  }
+
+  state.clockTimer = setInterval(() => {
+    setText(
+      "marketClock",
+      new Date().toLocaleTimeString("en-IN", {
+        hour12: false
+      })
+    );
+
+    updatePreCandleDisplay();
+
+  }, 1000);
+}
+
+function startStaleCheck() {
+  if (state.staleTimer) {
+    clearInterval(state.staleTimer);
+  }
+
+  state.staleTimer = setInterval(() => {
+    if (!state.lastMessageTime || !state.connected) return;
+
+    const age = Date.now() - state.lastMessageTime;
+
+    if (age > CONFIG.STALE_AFTER_MS) {
+      setConnection(false, "DATA STALE");
+      setText("signalDirection", "WAIT");
+      setText("signalDescription", "Live feed is stale");
+      setText("signalProbability", "--%");
+      setText("signalReason", "Live market updates stopped. Waiting for a fresh connection.");
+    }
+
+  }, 3000);
+}
+
+/* ----------------------------------
+   USER INTERACTIONS
+---------------------------------- */
+
+function setupEventListeners() {
+  const marketSelector = $("marketType");
+  const assetSelector = $("assetSelect");
+
+  if (marketSelector) {
+    marketSelector.addEventListener(
+      "change",
+      handleMarketChange
+    );
+  }
+
+  if (assetSelector) {
+    assetSelector.addEventListener("change", () => {
+      changeInstrument(assetSelector.value);
+    });
+  }
+
+  document.querySelectorAll(".timeframe").forEach((button) => {
+    button.addEventListener("click", () => {
+      changeTimeframe(button.dataset.timeframe);
+    });
+  });
+}
+
+/* ----------------------------------
+   START APPLICATION
+---------------------------------- */
+
+async function startApplication() {
+  initializeChart();
+
+  setupEventListeners();
+
+  loadSavedHistory();
+
+  startClock();
+
+  startStaleCheck();
+
+  setText("alertStatus", "BOT NOT CONNECTED");
+
+  setText(
+    "assetInfo",
+    "Connecting to Binance public market data..."
+  );
+
+  await loadMarketCatalogue();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  startApplication().catch((error) => {
+    console.error("Application startup error:", error);
+
+    setConnection(false, "STARTUP ERROR");
+    showNotice("Application could not start. Check the browser console.");
+  });
+});
