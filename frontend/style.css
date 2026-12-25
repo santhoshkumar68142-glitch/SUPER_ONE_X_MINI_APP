@@ -1007,7 +1007,7 @@ select:focus {
 .strategy-result span{font-size:10px;color:var(--muted)}
 .strategy-result b{font-size:13px;color:var(--cyan)}
 .expiry-control{margin-top:10px}
-@media(max-width:520px){.bottom-nav{grid-template-columns:repeat(8,minmax(68px,1fr));overflow-x:auto}.nav-btn{white-space:nowrap}}
+@media(max-width:520px){.bottom-nav{grid-template-columns:repeat(9,minmax(68px,1fr));overflow-x:auto}.nav-btn{white-space:nowrap}}
 
 /* ENTRY TIMING + ICT/SMC */
 #page-ict .intel-grid strong{font-size:11px;line-height:1.4}
