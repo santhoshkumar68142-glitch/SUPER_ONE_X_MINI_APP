@@ -41,3 +41,13 @@ Experimental research only. Signals can be wrong. No guaranteed accuracy, profit
 
 
 Selected-pair MTF confirmation is refreshed automatically after instrument selection and every two minutes while a fresh Binance stream is connected. Primary CALL/PUT output remains WAIT until at least four supported completed-candle timeframes agree with the selected instrument's directional setup. This confirmation is based on Binance Spot reference candles, not a binary broker feed.
+
+
+## Timing and signal-quality hardening
+
+- Pre-advance analysis requires 50 valid completed candles because it uses EMA50. Incomplete and malformed candles are excluded.
+- Relative volume is compared with the preceding 20 completed candles; volume is a confirmation gate, not a directional vote.
+- RSI is neutral (50) when the lookback has no gains or losses.
+- Entry timing rejects future candle starts and expired candle windows; the entry observation window is strictly the first five seconds.
+- Binary expiry is restricted to 1, 2, 3, 5 or 10 minutes. Chart timeframe remains separate.
+- CALL/PUT model scores are confluence scores out of 100, not calibrated probabilities.
