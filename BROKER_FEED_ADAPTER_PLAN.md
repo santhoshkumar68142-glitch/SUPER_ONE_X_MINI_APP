@@ -35,8 +35,8 @@ The current Cloudflare Worker hosts the static Mini App and Telegram alert endpo
 
 - backend/broker_feed/ — FastAPI service, lazy provider registry and normalized response contract.
 - Quotex adapter — pinned PyQuotex client, read-only catalogue and candle methods.
-- Pocket Option adapter — pinned Pocket Trader client, provider asset catalogue and tick-to-candle collection.
-- Candle normalizer rejects malformed OHLC, invalid timestamps, duplicates and timeframe misalignment.
+- Pocket Option adapter — pinned Pocket Trader client, provider asset catalogue and tick-to-candle collection. It returns only already-built candles from authenticated ticks; it does not block a request waiting for a complete history window.
+- Candle normalizer rejects malformed OHLC, invalid timestamps, duplicates and timeframe misalignment. Inactive/closed assets are filtered from both broker catalogues.
 - Provider socket authentication does not mark a feed LIVE; the API deliberately returns NOT_VERIFIED until terminal comparison.
 - Common normalized contract — provider, broker, book, symbol, timeframe, OHLCV, source timestamp, received timestamp, closed flag, connection state and source freshness.
 - Frontend connects to the gateway over HTTPS/WebSocket. The gateway URL is configurable; broker credentials never reach the browser.
