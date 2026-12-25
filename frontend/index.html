@@ -103,7 +103,7 @@
   </div>
   <div class="settings-row expiry-control"><label for="binaryExpirySelect">BINARY EXPIRY (SEPARATE FROM CHART TIMEFRAME)</label><select id="binaryExpirySelect"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
   <div class="signal-metrics">
-   <div><span>MODEL SCORE</span><strong id="signalProbability">--%</strong></div>
+   <div><span>MODEL SCORE</span><strong id="signalProbability">--/100</strong></div>
    <div><span>EXPIRY</span><strong id="signalExpiry">1 MIN</strong></div>
    <div><span>ENTRY WINDOW</span><strong id="entryWindow">--</strong></div>
   </div>
@@ -137,8 +137,8 @@
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">DIRECTION MODEL</p><h3>NEXT CANDLE ESTIMATES</h3></div><span class="muted">MODEL SCORES</span></div>
   <div class="prediction-grid">
-   <div class="prediction-card call-card"><span>CALL MODEL SCORE</span><strong id="callProbability">--%</strong><div class="probability-track"><div id="callProbabilityBar"></div></div></div>
-   <div class="prediction-card put-card"><span>PUT MODEL SCORE</span><strong id="putProbability">--%</strong><div class="probability-track"><div id="putProbabilityBar"></div></div></div>
+   <div class="prediction-card call-card"><span>CALL MODEL SCORE</span><strong id="callProbability">--/100</strong><div class="probability-track"><div id="callProbabilityBar"></div></div></div>
+   <div class="prediction-card put-card"><span>PUT MODEL SCORE</span><strong id="putProbability">--/100</strong><div class="probability-track"><div id="putProbabilityBar"></div></div></div>
   </div>
   <p class="helper-text" id="predictionNote">Model scores are estimates, not validated probabilities or guarantees.</p>
  </section>
