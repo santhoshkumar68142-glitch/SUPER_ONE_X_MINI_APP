@@ -293,7 +293,7 @@ async function loadMarketCatalogue() {
     } catch (error) {
       if (requestId !== state.catalogueRequestNumber || providerId !== state.provider) return;
       console.error("Catalogue attempt " + (attempt + 1) + " failed:", error);
-      if (attempt === CONFIG.REST_RETRY_ATTEMPTS - 1) {
+      if (!window.SUPER_ONE_REST_RETRY.shouldRetry(attempt + 1, CONFIG.REST_RETRY_ATTEMPTS)) {
         selector.innerHTML = '<option value="">Market catalogue unavailable</option>';
         setConnection(false, "DATA UNAVAILABLE");
         showNotice((error.message || "Unable to load verified instruments.") + " Automatic retries exhausted. Try changing provider or reconnecting.");
@@ -401,7 +401,7 @@ async function loadCandles() {
         if (requestId !== state.requestNumber) return;
         lastError = error;
         console.error("Candle request attempt " + (attempt + 1) + " failed:", error);
-        if (attempt === CONFIG.REST_RETRY_ATTEMPTS - 1) break;
+        if (!window.SUPER_ONE_REST_RETRY.shouldRetry(attempt + 1, CONFIG.REST_RETRY_ATTEMPTS)) break;
         const delay = window.SUPER_ONE_RECONNECT.delayForAttempt(attempt + 1, {
           baseDelayMs: CONFIG.REST_RETRY_BASE_DELAY_MS,
           maxDelayMs: CONFIG.REST_RETRY_MAX_DELAY_MS,
