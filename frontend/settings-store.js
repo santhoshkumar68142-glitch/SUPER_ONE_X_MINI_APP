@@ -7,9 +7,9 @@
     minimumScore: 60
   });
   const allowed = {
-    provider: ["binance", "coinbase"],
+    provider: ["binance", "coinbase", "quotex", "pocket_option"],
     timeframe: ["1m","2m","3m","5m","10m","15m","30m","1h","4h","1d"],
-    market: ["crypto","forex","stocks","commodities","indices","otc"],
+    market: ["crypto","binary","forex","stocks","commodities","indices","otc"],
     expirySeconds: [60,120,180,300,600],
     minimumScore: [55,60,65,70,75,80]
   };
