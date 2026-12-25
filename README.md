@@ -68,4 +68,4 @@ Latest research modules
 - Binary expiry selection remains separate from chart timeframe.
 - Strategy Lab compares trend, momentum and breakout rules on completed historical candles.
 
-Limitations: Binance Spot and Coinbase Exchange data are crypto spot references, not Quotex/Pocket Option broker quotes. ICT/SMC outputs are candle-only heuristics. No OTC, Forex, stock, commodity or index feed is claimed as integrated. No live entry is allowed from a REST snapshot.
+Limitations: Binance Spot and Coinbase Exchange data are crypto spot references, not Quotex/Pocket Option broker quotes. ICT/SMC outputs are candle-only heuristics. No OTC, Forex, stock, commodity or index feed is claimed as integrated. No live entry is allowed from a REST snapshot.\n\nCI validates unit tests, JavaScript syntax and the Vite production bundle on the development branch.
