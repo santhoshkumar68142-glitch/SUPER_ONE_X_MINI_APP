@@ -62,6 +62,7 @@ const state = {
   mtfBusy: false,
   mtfSignalBusy: false,
   mtfSignalResult: null,
+  mtfSignalLastAttempt: 0,
   backtestBusy: false,
   strategyBusy: false
 };
@@ -1166,6 +1167,7 @@ async function runSelectedPairMTF() {
     return;
   }
   state.mtfSignalBusy = true;
+  state.mtfSignalLastAttempt = Date.now();
   if (button) { button.disabled = true; button.textContent = "CHECKING 6 TIMEFRAMES..."; }
   setText("selectedMtfStatus", "CHECKING");
   setText("selectedMtfDetail", "Fetching completed candles for the selected instrument.");
@@ -1455,6 +1457,10 @@ function startClock() {
     );
 
     updateSignalAnalysis();
+    if (state.provider === "binance" && state.connected && !state.mtfSignalBusy &&
+        Date.now() - state.mtfSignalLastAttempt > 120000) {
+      runSelectedPairMTF();
+    }
   }, 1000);
 }
 
