@@ -9,6 +9,7 @@ import asyncio
 import os
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 from .base import ReadOnlyBrokerProvider
 from .validation import TIMEFRAME_SECONDS, normalize_candle, validate_candles
@@ -41,6 +42,16 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         self._catalogue: list[dict[str, Any]] = {}
 
     async def connect(self) -> bool:
+        # This application is permanently demo-only. Reject an explicit live-mode
+        # setting and non-demo Socket.IO endpoints before creating a client/socket.
+        demo_setting = os.getenv("PO_IS_DEMO", "true").strip().lower()
+        if demo_setting not in {"1", "true", "yes", "on"}:
+            raise RuntimeError("Pocket Option live-account mode is disabled; set PO_IS_DEMO=true")
+        region = os.getenv("PO_REGION", "wss://demo-api-eu.po.market").strip()
+        parsed_region = urlsplit(region)
+        host = (parsed_region.hostname or "").lower()
+        if parsed_region.scheme != "wss" or not host.startswith("demo-api-") or not host.endswith(".po.market"):
+            raise RuntimeError("Pocket Option adapter accepts demo-api-*.po.market endpoints only")
         if self.client is None:
             session = os.getenv("PO_SESSION", "").strip()
             uid = os.getenv("PO_UID", "").strip()
@@ -80,7 +91,6 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
             if waiter:
                 waiter.set()
 
-        region = os.getenv("PO_REGION", "wss://demo-api-eu.po.market").strip()
         await self.client.connect(url=region, wait=True, wait_timeout=30)
         self.connected = True
         await self.client.emit.auth({
