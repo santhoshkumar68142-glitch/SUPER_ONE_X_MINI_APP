@@ -880,6 +880,9 @@ function updateSignalAnalysis() {
     candleTime: state.candles[state.candles.length - 1]?.time ?? null,
     feedStatus: state.provider === "binance" && state.connected ? "LIVE" :
       state.provider === "coinbase" && String($("connectionStatus")?.textContent || "").includes("SNAPSHOT") ? "SNAPSHOT" : "STALE",
+    feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
+    candleCount: state.candles.filter(c => c.closed).length,
+    mtfConfirmed,
     candles: state.candles.slice(-120)
   }}));
 }
