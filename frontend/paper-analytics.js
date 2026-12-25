@@ -34,13 +34,13 @@
     const columns = ["time","symbol","direction","timeframe","expirySeconds","score","result","status","signalPrice","entryPrice","exitPrice","entryTimeMs","targetCloseTimeMs","exitTime","cancelReason"];
     const escape = value => {
       const text = value == null ? "" : String(value);
-      return /[",\\r\\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+      return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
     };
     const lines = [columns.join(",")];
     for (const item of Array.isArray(records) ? records : []) {
       if (item && typeof item === "object") lines.push(columns.map(key => escape(item[key])).join(","));
     }
-    return lines.join("\\r\\n");
+    return lines.join("\r\n");
   }
   function summarize(records) {
     const rows = Array.isArray(records) ? records.filter(item => item && VALID_RESULTS.has(String(item.result || "").toUpperCase())) : [];
