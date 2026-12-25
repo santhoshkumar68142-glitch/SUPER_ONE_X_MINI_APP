@@ -10,7 +10,7 @@
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 .page{display:none}.page.active{display:block}
-.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(8,minmax(66px,1fr));overflow-x:auto;scrollbar-width:thin;gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
+.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(9,minmax(66px,1fr));overflow-x:auto;scrollbar-width:thin;gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
 .nav-btn{border:0;background:transparent;color:#8292aa;padding:9px 2px;border-radius:9px;font-size:10px;font-weight:800}
 .nav-btn span{display:block;font-size:19px;margin-bottom:3px}
 .nav-btn.active{background:#12304a;color:#00e5ff}
@@ -41,6 +41,7 @@
  <button class="nav-btn" data-page="intel"><span>⌁</span>INTEL</button>
  <button class="nav-btn" data-page="ict"><span>⌗</span>ICT/SMC</button>
  <button class="nav-btn" data-page="strategy"><span>◎</span>STRATEGY</button>
+ <button class="nav-btn" data-page="alerts"><span>◉</span>ALERTS</button>
  <button class="nav-btn" data-page="history"><span>▤</span>HISTORY</button>
  <button class="nav-btn" data-page="settings"><span>⚙</span>SETTINGS</button>
 </nav>
@@ -202,6 +203,20 @@
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT ACTIVITY</p><h3>RECENT SIGNAL ALERTS</h3></div><span class="muted">LOCAL DEVICE</span></div><div id="intelAlerts"><p class="empty-state">No signal alerts recorded.</p></div></section>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">DATA TRANSPARENCY</p><h3>SUPPORTED FEED SCOPE</h3></div></div><p class="helper-text">Binance Spot and Coinbase Exchange public crypto data are integrated. These are not Quotex/Pocket Option broker quotes. OTC, forex, stocks, commodities and indices remain unavailable until exact instruments and feeds are verified.</p></section>
 </section>
+<!-- ALERTS CENTRE PAGE -->
+<section class="page" id="page-alerts">
+ <div class="page-heading"><p class="eyebrow">SIGNAL NOTIFICATIONS</p><h2>Alerts Centre</h2><p>Recent qualifying signal events from the current device session</p></div>
+ <section class="panel"><div class="section-heading"><div><p class="eyebrow">LIVE EVENT LOG</p><h3>RECENT ALERTS</h3></div><span id="alertsCentreStatus">LOCAL HISTORY</span></div>
+ <div id="alertsCentreList"><p class="empty-state">No qualifying alerts recorded yet.</p></div>
+ <p class="helper-text">Alerts are generated only while the Mini App is active, with browser notification permission enabled and a fresh verified Binance Spot stream. Background delivery and broker-price confirmation are not guaranteed.</p></section>
+ <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT RULES</p><h3>QUALITY REQUIREMENTS</h3></div></div>
+ <div class="settings-row"><strong>Feed status</strong><span>Fresh Binance LIVE stream only</span></div>
+ <div class="settings-row"><strong>Direction</strong><span>CALL / PUT only; otherwise WAIT</span></div>
+ <div class="settings-row"><strong>Timing</strong><span>35-second checkpoint and candle opening window</span></div>
+ <div class="settings-row"><strong>Score filter</strong><span>Uses the configured minimum model score</span></div>
+ </section>
+</section>
+
 <!-- HISTORY PAGE -->
 <section class="page" id="page-history">
  <div class="page-heading"><p class="eyebrow">PERFORMANCE</p><h2>History & Analytics</h2><p>Recorded signals, paper evaluation and historical backtesting</p></div>
