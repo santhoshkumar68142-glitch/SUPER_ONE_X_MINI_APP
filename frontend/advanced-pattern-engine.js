@@ -44,4 +44,16 @@
     return {ready:true,patterns,support,resistance,atr,volumeRatio:Number(volumeRatio.toFixed(2)),breakout,breakoutDirection,score,method:"Completed-candle OHLCV heuristic; breakout is a candidate until later retest/continuation confirms."};
   }
   window.SUPER_ONE_ADVANCED_PATTERNS=Object.freeze({analyse});
+  window.addEventListener("super-one:analysis",event=>{
+    const result=analyse((event.detail&&event.detail.candles||[]).filter(c=>c.closed));
+    const fmt=n=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:6}):"--";
+    const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+    if(!result.ready){set("advancedSupport","WAITING");set("advancedResistance","WAITING");set("advancedBreakout","WAITING");set("advancedVolume","WAITING");set("advancedScore","--/100");set("advancedPatterns","WAITING");return;}
+    set("advancedSupport",fmt(result.support.zoneLow)+" – "+fmt(result.support.zoneHigh));
+    set("advancedResistance",fmt(result.resistance.zoneLow)+" – "+fmt(result.resistance.zoneHigh));
+    set("advancedBreakout",result.breakout);
+    set("advancedVolume",result.volumeRatio+"x");
+    set("advancedScore",result.score+"/100");
+    set("advancedPatterns",result.patterns.join(", ")||"No listed pattern");
+  });
 })();
