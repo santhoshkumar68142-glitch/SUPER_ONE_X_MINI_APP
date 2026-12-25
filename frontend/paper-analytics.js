@@ -81,7 +81,8 @@
       netUnits: wins - losses, maxDrawdownUnits,
       byExpiry: breakdown("expirySeconds", "expirySeconds"),
       bySymbol: breakdown("symbol", "symbol"),
-      byTimeframe: breakdown("timeframe", "timeframe"),\n      equityCurve: equityCurve(rows)
+      byTimeframe: breakdown("timeframe", "timeframe"),
+      equityCurve: equityCurve(rows)
     };
   }
 
