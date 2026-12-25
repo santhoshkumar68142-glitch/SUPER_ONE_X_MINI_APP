@@ -108,10 +108,16 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
             if not symbol or asset_id is None:
                 continue
             asset_type = str(_value(item, "type", ""))
-            is_otc = symbol.lower().endswith("_otc")
+            symbol_marks_otc = symbol.lower().endswith("_otc")
+            extra_data = _value(item, "extra_data", []) or []
+            metadata_text = f"{label} {asset_type} {extra_data}".lower()
+            metadata_marks_otc = "otc" in metadata_text
+            # An OTC suffix alone is insufficient; require corroborating provider metadata.
+            if symbol_marks_otc != metadata_marks_otc:
+                continue
             rows.append({
                 "id": str(asset_id), "symbol": symbol, "label": label,
-                "book": "otc" if is_otc else "regular",
+                "book": "otc" if symbol_marks_otc and metadata_marks_otc else "regular",
                 "active": bool(_value(item, "is_active", False)),
                 "asset_type": asset_type,
                 "source": "pocket_option_update_assets",
