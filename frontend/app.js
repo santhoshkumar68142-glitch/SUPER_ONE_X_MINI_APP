@@ -693,7 +693,11 @@ function analyseCandles() {
     reason = "Bearish EMA alignment, negative momentum, RSI and volume checks passed.";
   }
 
-  const call = direction === "CALL" ? Math.round(score) : 100 - Math.round(score);
+  const call = direction === "WAIT"
+    ? 50
+    : direction === "CALL"
+      ? Math.round(score)
+      : 100 - Math.round(score);
   const put = 100 - call;
 
   return {
