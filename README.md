@@ -55,7 +55,7 @@ Selected-pair MTF confirmation is refreshed automatically after instrument selec
 
 ## Advanced price-action diagnostics
 
-- Completed-candle engulfing, doji, pin-bar and inside-bar pattern labels.
+- Completed-candle engulfing, doji, pin-bar, inside-bar and three-candle star candidates.
 - ATR-tolerant support/resistance zones with simple touch counts.
 - Breakout candidates require a close outside the prior 20-candle range; volume and candle-close position strengthen the candidate label. Wick reversals are labelled possible fakeouts.
 - Price-action score is a heuristic ranking component only. A breakout is not confirmed by a later retest in this release, and these diagnostics never override live-feed, signal-quality or MTF gates.
