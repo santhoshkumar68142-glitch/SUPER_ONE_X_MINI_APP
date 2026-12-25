@@ -70,3 +70,17 @@ Deploy `backend/worker.js` as a Cloudflare Worker. Configure:
 - `ALLOWED_ORIGINS` as comma-separated exact HTTPS Mini App origins.
 
 Set the deployed HTTPS Worker base URL in the `super-one-worker-url` meta tag in `frontend/index.html`. The frontend sends Telegram Mini App `initData`; it never contains the bot token or a separate alert API secret. The Worker verifies the HMAC signature, auth timestamp, user allowlist and origin before sending. Verify `/health` and test a signal from the Telegram Mini App. Live deployment and delivery still require the owner's Cloudflare and Telegram configuration.
+
+
+## Model validation and expiry research
+
+- Walk-forward calibration separates chronological training and holdout outcomes. It reports empirical score-bucket hit rates only when the held-out sample is large enough, with 95% Wilson intervals. Scores are not forward probabilities.
+- Expiry optimization selects a strategy/expiry combination using earlier candles and checks the selected combination on a later holdout. It only evaluates expiries compatible with the selected chart timeframe.
+- Intrabar entry-delay optimization is not claimed because the current public candle feeds do not provide the required broker tick-level data. Backtests use the next candle open and exact expiry candle close.
+- These tests currently use Binance Spot reference candles, not Quotex or Pocket Option quotes.
+
+## Broker feed research status
+
+Quotex and Pocket Option do not expose a public developer API specification in the official documents reviewed. Independent vendors advertise read-only platform-specific data, but their free tiers do not provide the live streams needed for live entry alerts. OTCharts documents five instruments and 200 requests in its first month with no free live stream; OTCFeed documents a 15-minute delayed free tier. Neither vendor is affiliated with the brokers. No third-party broker feed is enabled as LIVE until keys, terms, catalogue, timestamp alignment and prices have been independently verified against the broker terminal.
+
+Sources: [Quotex Service Agreement](https://quotex.com/documents/en/Service_Agreement_QTX.pdf), [Pocket Option Public Offer](https://pocketoption.com/en/public-offer), [OTCharts Quotex](https://otcharts.com/quotex-api), [OTCharts Pocket Option](https://otcharts.com/pocket-option-api), [OTCFeed Pocket Option](https://otcfeed.com/pocket-option-api).
