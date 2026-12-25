@@ -52,7 +52,7 @@ class QuotexProvider(ReadOnlyBrokerProvider):
             if not isinstance(item, (list, tuple)) or len(item) < 15:
                 continue
             asset_id, symbol = str(item[0]), str(item[1])
-            label = str(item[2]).replace("\\n", "").strip()
+            label = str(item[2]).replace("\n", " ").strip()
             if not asset_id or not symbol or not label:
                 continue
             # The symbol and internal ID both come from the broker's live instrument record.
