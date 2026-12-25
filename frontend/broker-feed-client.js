@@ -9,7 +9,7 @@ export function createBrokerFeedClient({ fetchImpl = (...args) => fetch(...args)
 }, telegram = () => window.Telegram?.WebApp?.initData || "" } = {}) {
   function baseUrl() {
     const saved = String(storage() || "").trim();
-    const meta = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim() || "";
+    const meta = typeof document !== "undefined" ? (document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim() || "") : "";
     const configured = saved || meta;
     if (configured) {
       const parsed = new URL(configured);
