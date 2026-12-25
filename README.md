@@ -90,7 +90,7 @@ Sources: [Quotex Service Agreement](https://quotex.com/documents/en/Service_Agre
 
 The manual GitHub Actions workflow builds and tests the app, then deploys both the static Mini App and Telegram Worker to one Cloudflare Worker origin using `wrangler.jsonc`.
 
-Before running **Deploy SUPER ONE X Telegram Mini App** from the Actions tab on the `development` branch, add these GitHub Actions repository secrets:
+Add these GitHub Actions repository secrets, then set the repository Actions variable `CLOUDFLARE_DEPLOY_ENABLED` to `true` when you are ready to deploy. A push to `development` will run the deployment workflow. Leave the variable unset or set it to `false` to keep deployment disabled:
 - `CLOUDFLARE_API_TOKEN` — Cloudflare API token with Workers Scripts edit permission.
 - `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
 - `TELEGRAM_BOT_TOKEN` — Telegram bot token.
