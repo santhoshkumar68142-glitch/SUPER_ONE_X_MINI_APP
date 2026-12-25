@@ -109,9 +109,10 @@ async def catalogue(broker: str, book: str) -> CatalogueResponse:
     try:
         instruments = await provider.get_catalogue(book)
     except Exception:
+        await registry.invalidate(broker)
         return CatalogueResponse(
             broker=broker, book=book, status="DISCONNECTED", instruments=[],
-            message="Provider catalogue request failed. Feed remains unavailable.",
+            message="Provider session failed and was discarded. The next request will establish a fresh demo session.",
         )
     return CatalogueResponse(
         broker=broker, book=book, status="NOT_VERIFIED", instruments=instruments,
@@ -147,7 +148,8 @@ async def candles(
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(status_code=503, detail="Broker candle feed unavailable or invalid")
+        await registry.invalidate(broker)
+        raise HTTPException(status_code=503, detail="Broker session failed and was discarded; retry after reconnect")
     if not items:
         raise HTTPException(status_code=503, detail="Provider returned no validated candles")
     return {
