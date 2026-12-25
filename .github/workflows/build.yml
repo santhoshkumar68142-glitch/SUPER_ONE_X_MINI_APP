@@ -38,7 +38,7 @@ jobs:
           node --check frontend/backtest-engine.js
           node --check frontend/settings-store.js
           node --check frontend/alert-engine.js
-          node --check frontend/market-intelligence.js
+          node --check frontend/advanced-pattern-engine.js\n          node --check frontend/market-intelligence.js
           node --check frontend/strategy-lab.js
           node --check frontend/ict-smc-engine.js
           node --check frontend/pair-ranking.js
