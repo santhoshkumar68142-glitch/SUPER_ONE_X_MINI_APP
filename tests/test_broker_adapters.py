@@ -160,3 +160,26 @@ async def test_pocket_option_uses_live_asset_metadata_and_history_only(monkeypat
     assert candles[0]["close"] == 1.15
     await provider.close()
     assert fake.disconnected
+
+
+def test_pocket_asset_enum_uses_provider_wire_value_for_otc_classification():
+    import enum
+
+    class BrokerAsset(str, enum.Enum):
+        EURUSD = "EURUSD"
+        EURUSD_OTC = "EURUSD_otc"
+
+    provider = PocketOptionProvider(client=FakePocket(), collector=object(), asset_factory=lambda x: x)
+    rows = provider._normalize_assets([
+        SimpleNamespace(
+            id=10, asset=BrokerAsset.EURUSD, label="EUR/USD",
+            type="currency", extra_data=[], is_active=True,
+        ),
+        SimpleNamespace(
+            id=11, asset=BrokerAsset.EURUSD_OTC, label="EUR/USD OTC",
+            type="currency", extra_data=["otc"], is_active=True,
+        ),
+    ])
+    assert [(row["symbol"], row["book"]) for row in rows] == [
+        ("EURUSD", "regular"), ("EURUSD_otc", "otc"),
+    ]
