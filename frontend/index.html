@@ -115,6 +115,11 @@
   <p class="helper-text" id="timingReason">Waiting for candle timing and verified live stream.</p>
  </section>
  <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">PRE-ADVANCE MODEL</p><h3>NEXT CANDLE DIRECTION CHECK</h3></div><span class="section-indicator">COMPLETED DATA</span></div>
+  <div class="intel-grid"><div><span>MODEL DIRECTION</span><strong id="preAdvanceDirection">WAIT</strong></div><div><span>MODEL SCORE</span><strong id="preAdvanceScore">--</strong></div><div><span>RSI 14</span><strong id="preAdvanceRsi">--</strong></div></div>
+  <p class="helper-text" id="preAdvanceReason">Waiting for at least 40 completed candles. This is a rule-based estimate, not a calibrated probability.</p>
+ </section>
+ <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">ADVANCE ANALYSIS</p><h3>PRE-CANDLE CHECKPOINT</h3></div><span class="section-indicator">PRE-LIVE</span></div>
   <div class="pre-candle-grid">
    <div><span>NEXT CANDLE</span><strong id="nextCandleTime">--:--:--</strong></div>
@@ -174,7 +179,8 @@
   <p class="helper-text">BOS, CHoCH, FVG, liquidity sweep and displacement are candle-derived candidates. The app has no institutional order-flow feed, broker order book, verified resting liquidity or institutional position data. These labels do not prove institutional activity and do not generate a standalone CALL/PUT signal.</p>
  </section>
 </section>
-\n<section class="page" id="page-strategy">
+
+<section class="page" id="page-strategy">
  <div class="page-heading"><p class="eyebrow">RESEARCH WORKBENCH</p><h2>Strategy Lab</h2><p>Compare independent directional rule sets on historical completed candles</p></div>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">HISTORICAL COMPARISON</p><h3>STRATEGY BENCHMARK</h3></div><span id="strategyStatus">READY</span></div>
@@ -303,7 +309,10 @@
 <script src="data-providers.js"></script>
 <script src="settings-store.js"></script>
 <script src="alert-engine.js"></script>
-<script src="market-intelligence.js"></script>\n<script src="ict-smc-engine.js"></script>\n<script src="pair-ranking.js"></script>\n<script src="entry-timing.js"></script>
+<script src="market-intelligence.js"></script>
+<script src="ict-smc-engine.js"></script>
+<script src="pair-ranking.js"></script>
+<script src="entry-timing.js"></script>
 <script src="strategy-lab.js"></script>
 <script src="scanner-engine.js"></script>
 <script src="backtest-engine.js"></script>
