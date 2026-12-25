@@ -79,3 +79,57 @@ def test_capabilities_explicitly_disable_execution(client):
     assert body["read_only"] is True
     assert body["order_execution"] is False
     assert body["account_mutation"] is False
+
+
+def test_catalogue_route_uses_provider_instruments_without_claiming_live(client, monkeypatch):
+    from backend.broker_feed import app as app_module
+
+    class Provider:
+        async def get_catalogue(self, book):
+            return [{"id": "broker-id-1", "symbol": "EURUSD", "label": "EUR/USD",
+                     "book": book, "active": True}]
+
+    async def fake_get(_broker):
+        return Provider()
+
+    monkeypatch.setattr(app_module.registry, "get", fake_get)
+    response = client.get(
+        "/v1/catalogue/quotex/regular",
+        headers={"X-Broker-Feed-Key": "test-only-key"},
+    )
+    assert response.status_code == 200
+    assert response.json()["instruments"][0]["id"] == "broker-id-1"
+    assert response.json()["status"] == "NOT_VERIFIED"
+
+
+def test_candle_route_uses_provider_data_but_keeps_unverified_status(client, monkeypatch):
+    import time
+    from backend.broker_feed import app as app_module
+
+    class Provider:
+        async def get_catalogue(self, book):
+            return [{"id": "broker-id-1", "symbol": "EURUSD", "label": "EUR/USD",
+                     "book": book, "active": True}]
+
+        async def get_candles(self, symbol, timeframe, limit):
+            now_ms = int(time.time() * 1000)
+            stamp = (now_ms // 60000) * 60000
+            return [{
+                "broker": "quotex", "book": "regular", "symbol": symbol,
+                "timeframe": timeframe, "timestamp": stamp, "received_at": now_ms,
+                "open": 1.1, "high": 1.2, "low": 1.0, "close": 1.15,
+                "volume": 10, "closed": False,
+            }]
+
+    async def fake_get(_broker):
+        return Provider()
+
+    monkeypatch.setattr(app_module.registry, "get", fake_get)
+    response = client.get(
+        "/v1/candles/quotex/regular/EURUSD?timeframe=1m&limit=5",
+        headers={"X-Broker-Feed-Key": "test-only-key"},
+    )
+    assert response.status_code == 200
+    assert response.json()["status"] == "NOT_VERIFIED"
+    assert response.json()["feed_state"] == "UNVERIFIED"
+    assert len(response.json()["candles"]) == 1
