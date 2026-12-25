@@ -31,7 +31,7 @@ Device alerts require user permission, enabled notification settings, a fresh Bi
 
 - Work on the `development` branch only.
 - `main` is not modified by this workflow.
-- Run `npm test`, JavaScript syntax checks and `npm run build` through GitHub Actions.
+- Run `npm test`, JavaScript syntax checks, `npm run build` and `npm run verify:build` through GitHub Actions.
 - No broker order execution.
 - Free-first data and tooling; respect provider terms and rate limits.
 
