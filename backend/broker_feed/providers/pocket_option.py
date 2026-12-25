@@ -46,7 +46,7 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
     async def connect(self) -> bool:
         # This application is permanently demo-only. Reject an explicit live-mode
         # setting and non-demo Socket.IO endpoints before creating a client/socket.
-        demo_setting = os.getenv("PO_IS_DEMO", "true").strip().lower()
+        demo_setting = os.getenv("PO_IS_DEMO", "").strip().lower()
         demo_only = demo_setting in {"1", "true", "yes", "on"}
         if not demo_only:
             raise RuntimeError("Pocket Option live-account mode is disabled; set PO_IS_DEMO=true")
