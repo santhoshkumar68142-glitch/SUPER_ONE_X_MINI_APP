@@ -35,7 +35,10 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         self.asset_factory = asset_factory
         self.connected = False
         self.authenticated = False
+        self.demo_confirmed = False
+        self.demo_confirmed = False
         self._auth_event = asyncio.Event()
+        self._demo_event = asyncio.Event()
         self._assets_event = asyncio.Event()
         self._history_events: dict[str, asyncio.Event] = {}
         self._history: dict[str, list[Any]] = {}
@@ -78,6 +81,17 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
             self.authenticated = True
             self._auth_event.set()
 
+        @self.client.on.update_balance
+        async def _on_balance(event: Any) -> None:
+            # The broker's own balance response carries isDemo. Do not trust
+            # the outgoing auth flag alone as proof of a demo-account session.
+            mode = _value(event, "is_demo", _value(event, "isDemo"))
+            try:
+                self.demo_confirmed = int(mode) == 1
+            except (TypeError, ValueError):
+                self.demo_confirmed = False
+            self._demo_event.set()
+
         @self.client.on.update_assets
         async def _on_assets(items: Any) -> None:
             self._catalogue = self._normalize_assets(items)
@@ -110,6 +124,22 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         except asyncio.TimeoutError as exc:
             await self.close()
             raise ConnectionError("Pocket Option authentication was not confirmed") from exc
+        # Request the read-only account balance so the provider returns its
+        # authoritative account-mode flag for this authenticated session.
+        get_balance = getattr(self.client.emit, "get_balance", None)
+        if not callable(get_balance):
+            await self.close()
+            raise RuntimeError("Pocket Option SDK does not expose read-only demo-mode verification")
+        await get_balance()
+        try:
+            await asyncio.wait_for(self._demo_event.wait(), timeout=15)
+        except asyncio.TimeoutError as exc:
+            await self.close()
+            raise ConnectionError("Pocket Option did not confirm the account demo mode") from exc
+        if not self.demo_confirmed:
+            await self.close()
+            raise ConnectionError("Pocket Option server did not confirm a DEMO account; session rejected")
+        self.authenticated = True
         await self.client.emit.get_assets()
         try:
             await asyncio.wait_for(self._assets_event.wait(), timeout=15)
