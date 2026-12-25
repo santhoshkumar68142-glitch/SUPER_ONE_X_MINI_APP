@@ -66,3 +66,11 @@ test("backtest returns no trades when history is insufficient", () => {
   assert.equal(result.totalSignals, 0);
   assert.equal(result.winRate, null);
 });
+test("backtest engine rejects non-array input", () => {
+  assert.throws(() => backtest.run(null), /must be an array/);
+});
+
+test("invalid next-candle prices are not counted as outcomes", () => {
+  assert.equal(backtest.evaluateDirection("CALL", { open: 0, close: NaN }), "INVALID");
+});
+
