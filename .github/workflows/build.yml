@@ -43,6 +43,8 @@ jobs:
           node --check frontend/ict-smc-engine.js
           node --check frontend/pair-ranking.js
           node --check frontend/entry-timing.js
+          node --check frontend/pre-advance-engine.js
+          node --check frontend/signal-quality.js
           node --check backend/worker.js
 
       - name: Build Telegram Mini App
