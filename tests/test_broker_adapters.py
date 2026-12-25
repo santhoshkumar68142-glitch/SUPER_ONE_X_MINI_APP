@@ -313,3 +313,28 @@ def test_registry_can_be_locked_to_one_provider(monkeypatch):
     registry = ProviderRegistry()
     assert registry.enabled_provider == "quotex"
     assert registry.status("pocket_option") == "DISCONNECTED"
+
+
+@pytest.mark.asyncio
+async def test_registry_invalidates_failed_provider_and_closes_session(monkeypatch):
+    from backend.broker_feed.registry import ProviderRegistry
+
+    monkeypatch.setenv("BROKER_PROVIDER", "all")
+    registry = ProviderRegistry()
+
+    class FailedProvider:
+        def __init__(self):
+            self.closed = False
+
+        async def close(self):
+            self.closed = True
+
+    provider = FailedProvider()
+    registry._providers["quotex"] = provider
+    registry._states["quotex"] = "NOT_VERIFIED"
+
+    await registry.invalidate("quotex")
+
+    assert provider.closed is True
+    assert "quotex" not in registry._providers
+    assert registry.status("quotex") == "DISCONNECTED"
