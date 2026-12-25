@@ -2,6 +2,24 @@ const corsHeaders = origin => ({ "Access-Control-Allow-Origin": origin || "null"
 function json(data,status=200,headers={}) { return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...headers}}); }
 function hex(buffer) { return Array.from(new Uint8Array(buffer),byte=>byte.toString(16).padStart(2,"0")).join(""); }
 function constantTimeEqual(a,b) { if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0; }
+async function readLimitedText(request,limitBytes) {
+ const reader=request.body?.getReader();
+ if(!reader)return {text:"",tooLarge:false};
+ const chunks=[];let total=0;
+ while(true) {
+  const part=await reader.read();
+  if(part.done)break;
+  total+=part.value.byteLength;
+  if(total>limitBytes) {
+   try{await reader.cancel();}catch{}
+   return {text:"",tooLarge:true};
+  }
+  chunks.push(part.value);
+ }
+ const merged=new Uint8Array(total);let offset=0;
+ for(const chunk of chunks){merged.set(chunk,offset);offset+=chunk.byteLength;}
+ return {text:new TextDecoder().decode(merged),tooLarge:false};
+}
 async function verifyTelegramInitData(initData,botToken,nowSeconds=Math.floor(Date.now()/1000)) {
  if(typeof initData!=="string"||!initData||initData.length>4096||!botToken)return null;
  let params;try{params=new URLSearchParams(initData);}catch{return null;}
@@ -34,7 +52,9 @@ export default {
    const users=String(env.ALLOWED_TELEGRAM_USER_IDS).split(",").map(x=>x.trim()).filter(Boolean);
    if(!users.includes(identity.userId))return json({ok:false,error:"Telegram user is not authorized"},403,cors);
    if(Number(request.headers.get("Content-Length")||0)>2048)return json({ok:false,error:"Alert payload is too large"},413,cors);
-   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400,cors);}
+   let raw;try{raw=await readLimitedText(request,2048);}catch{return json({ok:false,error:"Unable to read alert payload"},400,cors);}
+   if(raw.tooLarge)return json({ok:false,error:"Alert payload is too large"},413,cors);
+   let body;try{body=JSON.parse(raw.text);}catch{return json({ok:false,error:"Invalid JSON"},400,cors);}
    const direction=body?.direction,symbol=String(body?.symbol||""),timeframe=String(body?.timeframe||""),score=Number(body?.score),expiry=Number(body?.expirySeconds);
    if(!["CALL","PUT"].includes(direction)||!/^[A-Z0-9._-]{2,24}$/.test(symbol)||!/^(1m|2m|3m|5m|10m|15m|30m|1h|2h|4h|1d)$/.test(timeframe)||![60,120,180,300,600].includes(expiry)||!Number.isFinite(score)||score<0||score>100)return json({ok:false,error:"Invalid alert payload"},400,cors);
    const message=["SUPER ONE X · "+direction,"Instrument: "+symbol,"Timeframe: "+timeframe,"Expiry: "+expiry/60+"m","Model score: "+score+"/100","Research estimate only. Confirm broker feed independently."].join("\n");
