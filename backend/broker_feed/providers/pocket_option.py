@@ -163,34 +163,32 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         period = TIMEFRAME_SECONDS[timeframe]
         asset = self.asset_factory(symbol)
         await self.client.emit.subscribe_to_asset(asset)
-        # Pocket Trader's collector waits for the requested candle count (up to
-        # 30 seconds) and the old gateway cancelled it after 20 seconds. That
-        # made a fresh session fail before it could return any available data.
-        # Read only candles already built from authenticated provider ticks;
-        # never block an HTTP request waiting for an entire history window.
+        # Pocket Trader stores raw provider ticks and exposes get_candles() to
+        # aggregate them at the requested period. Its internal CandleBuilder is
+        # hard-wired to 60s when ticks are ingested, so asking its builder for
+        # 2m/3m/5m/10m creates an empty builder with no ticks. Prefer aggregation
+        # from the same authenticated provider tick store for every timeframe.
         storage = getattr(self.collector, "storage", None)
-        if storage is None or not hasattr(storage, "get_built_candles"):
+        if storage is None:
             raise RuntimeError("Pocket Option candle storage is unavailable")
-        candles = await storage.get_built_candles(
-            asset, timeframe=period, count=min(max(limit, 1), 1000),
-        )
-        # Include the currently forming candle as well as completed candles so
-        # the chart reflects live ticks between candle boundaries.
-        builder_factory = getattr(storage, "get_candle_builder", None)
-        if callable(builder_factory):
-            builder = builder_factory(asset, timeframe=period)
-            current_candle = builder.get_current_candle()
-            if current_candle is not None:
-                current_stamp = _value(current_candle, "timestamp")
-                if hasattr(current_stamp, "timestamp"):
-                    current_stamp = current_stamp.timestamp()
-                if not any(
-                    int(float(_value(item, "timestamp").timestamp()
-                              if hasattr(_value(item, "timestamp"), "timestamp")
-                              else _value(item, "timestamp"))) == int(float(current_stamp))
-                    for item in candles
-                ):
-                    candles = [*candles, current_candle]
+        count = min(max(limit, 1), 1000)
+        aggregate = getattr(storage, "get_candles", None)
+        if callable(aggregate):
+            candles = await aggregate(asset, timeframe=period, count=count)
+        else:
+            # Compatibility fallback for test doubles / older SDK builds.
+            built = getattr(storage, "get_built_candles", None)
+            if not callable(built):
+                raise RuntimeError("Pocket Option tick aggregation is unavailable")
+            candles = await built(asset, timeframe=period, count=count)
+            # The legacy builder is only populated from ticks at 60 seconds.
+            if period == 60:
+                builder_factory = getattr(storage, "get_candle_builder", None)
+                if callable(builder_factory):
+                    builder = builder_factory(asset, timeframe=period)
+                    current_candle = builder.get_current_candle()
+                    if current_candle is not None:
+                        candles = [*candles, current_candle]
         normalized = []
         for candle in candles or []:
             timestamp = _value(candle, "timestamp")
