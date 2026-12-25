@@ -1040,8 +1040,51 @@ function renderICTDiagnostics(candles) {
 
 /* SIGNAL DISPLAY */
 
+function renderBrokerSignalsBlocked() {
+  const reason = isBrokerProvider()
+    ? "Broker candles are for chart research only. CALL/PUT stays disabled until demo-terminal prices, timing and feed freshness are independently verified."
+    : "The selected market does not have a verified signal feed. Remain on WAIT.";
+  const result = $("signalResult");
+  if (result) {
+    result.classList.remove("call", "put");
+    result.classList.add("wait");
+  }
+  setText("signalDirection", "WAIT");
+  setText("signalDescription", "Signal generation is blocked for this data source.");
+  setText("signalSymbol", "—");
+  setText("signalProbability", "--/100");
+  setText("callProbability", "0/100");
+  setText("putProbability", "0/100");
+  const callBar = $("callProbabilityBar");
+  const putBar = $("putProbabilityBar");
+  if (callBar) callBar.style.width = "0%";
+  if (putBar) putBar.style.width = "0%";
+  setText("signalReason", reason);
+  setText("signalExpiry", state.expirySeconds / 60 + " MIN");
+  setText("engineStatus", "WAITING FOR VERIFICATION");
+  setText("signalEngineStatus", "SIGNALS BLOCKED");
+  setText("predictionNote", reason);
+  setText("preAdvanceDirection", "WAIT");
+  setText("preAdvanceScore", "--");
+  setText("preAdvanceRsi", "--");
+  setText("preAdvanceReason", reason);
+  setText("preCandleCheckpoint", "NOT VERIFIED");
+  setText("preCandleStatus", "WAIT");
+  setText("preCandleNote", reason);
+  setText("entryWindow", "WAIT");
+  setText("timingPhase", "NOT VERIFIED");
+  setText("timingPhaseDetail", "NOT VERIFIED");
+  setText("timingElapsed", "-- SEC");
+  setText("timingRemaining", "-- SEC");
+  setText("timingExpiry", state.expirySeconds / 60 + " MIN");
+  setText("timingReason", reason);
+}
+
 function updateSignalAnalysis() {
-  if (state.market !== "crypto") return;
+  if (state.market !== "crypto") {
+    renderBrokerSignalsBlocked();
+    return;
+  }
 
   const rawAnalysis = analyseCandles();
   const timing = getTimingState();
