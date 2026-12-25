@@ -1693,7 +1693,8 @@ function setupEventListeners() {
   const selectedMtfButton=$("runSelectedMtfButton");if(selectedMtfButton)selectedMtfButton.addEventListener("click",runSelectedPairMTF);
   const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
   const strategyButton=$("runStrategyButton");if(strategyButton)strategyButton.addEventListener("click",runStrategyComparison);
-  $("exportHistoryButton")?.addEventListener("click",exportFilteredHistory);\n  ["historyResultFilter","historyExpiryFilter","historySymbolFilter"].forEach(id=>{
+  $("exportHistoryButton")?.addEventListener("click",exportFilteredHistory);
+  ["historyResultFilter","historyExpiryFilter","historySymbolFilter"].forEach(id=>{
     const control=$(id); if(!control)return;
     control.addEventListener(id==="historySymbolFilter"?"input":"change",renderHistory);
   });
