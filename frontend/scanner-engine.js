@@ -268,8 +268,139 @@
     };
   }
 
+  function combineTimeframeResults(timeframeResults) {
+    const valid = timeframeResults.filter(item =>
+      item && item.direction !== "UNAVAILABLE"
+    );
+    const callCount = valid.filter(item => item.direction === "CALL").length;
+    const putCount = valid.filter(item => item.direction === "PUT").length;
+    const required = Math.max(4, Math.ceil(valid.length * 0.6));
+
+    let direction = "WAIT";
+    if (valid.length >= 4 && callCount >= required) direction = "CALL";
+    else if (valid.length >= 4 && putCount >= required) direction = "PUT";
+
+    const aligned = valid.filter(item => item.direction === direction);
+    const averageScore = aligned.length
+      ? aligned.reduce((sum, item) => sum + item.score, 0) / aligned.length
+      : 0;
+    const agreement = valid.length
+      ? Math.round((aligned.length / valid.length) * 100)
+      : 0;
+
+    return {
+      direction,
+      agreement,
+      suitability: direction === "WAIT"
+        ? 0
+        : Math.min(100, Math.round(averageScore * 0.75 + agreement * 0.25)),
+      alignedTimeframes: aligned.map(item => item.timeframe),
+      availableTimeframes: valid.length,
+      requiredTimeframes: required
+    };
+  }
+
+  async function scanMultiTimeframe(options = {}) {
+    const supportedSymbols = Array.isArray(options.supportedSymbols)
+      ? new Set(options.supportedSymbols)
+      : null;
+    const limit = Math.max(1, Math.min(12, Number(options.limit) || 6));
+    const timeframes = Array.isArray(options.timeframes) && options.timeframes.length
+      ? options.timeframes
+      : ["1m", "5m", "15m", "1h", "4h", "1d"];
+    const allowed = new Set(["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1d"]);
+
+    if (timeframes.some(timeframe => !allowed.has(timeframe))) {
+      throw new Error("One or more selected timeframes are not supported by Binance.");
+    }
+
+    const tickers = await fetchJSON(REST_URL + "/api/v3/ticker/24hr");
+    if (!Array.isArray(tickers)) throw new Error("Invalid 24-hour ticker response.");
+
+    const candidates = tickers
+      .filter(item =>
+        typeof item.symbol === "string" &&
+        item.symbol.endsWith("USDT") &&
+        (!supportedSymbols || supportedSymbols.has(item.symbol)) &&
+        Number(item.quoteVolume) > 0
+      )
+      .sort((a, b) => Number(b.quoteVolume) - Number(a.quoteVolume))
+      .slice(0, limit);
+
+    if (!candidates.length) {
+      throw new Error("No supported USDT Spot pairs were returned by Binance.");
+    }
+
+    const tasks = candidates.flatMap(ticker =>
+      timeframes.map(timeframe => ({
+        symbol: ticker.symbol,
+        ticker,
+        timeframe
+      }))
+    );
+
+    const timeframeResults = await mapWithConcurrency(
+      tasks,
+      REQUEST_CONCURRENCY,
+      async task => {
+        const url = new URL(REST_URL + "/api/v3/klines");
+        url.searchParams.set("symbol", task.symbol);
+        url.searchParams.set("interval", task.timeframe);
+        url.searchParams.set("limit", String(CANDLE_LIMIT));
+        const raw = await fetchJSON(url.toString());
+        if (!Array.isArray(raw)) throw new Error("Invalid candle response.");
+
+        const candles = raw.map(row => ({
+          time: Math.floor(Number(row[0]) / 1000),
+          open: Number(row[1]),
+          high: Number(row[2]),
+          low: Number(row[3]),
+          close: Number(row[4]),
+          volume: Number(row[5]),
+          closeTime: Number(row[6])
+        }));
+
+        return {
+          symbol: task.symbol,
+          timeframe: task.timeframe,
+          ...analyseCandles(candles)
+        };
+      }
+    );
+
+    const rows = candidates.map(ticker => {
+      const details = timeframeResults.filter(item => item.symbol === ticker.symbol);
+      const consensus = combineTimeframeResults(details);
+      return {
+        symbol: ticker.symbol,
+        quoteVolume: Number(ticker.quoteVolume),
+        lastPrice: Number(ticker.lastPrice),
+        priceChangePercent: Number(ticker.priceChangePercent),
+        ...consensus,
+        timeframes: details,
+        source: "BINANCE_SPOT",
+        dataStatus: "REST_SNAPSHOT"
+      };
+    }).sort((a, b) =>
+      b.suitability - a.suitability ||
+      b.agreement - a.agreement ||
+      b.quoteVolume - a.quoteVolume
+    );
+
+    return {
+      source: "Binance Public Spot REST",
+      marketType: "CRYPTO_SPOT_RESEARCH",
+      timeframes,
+      scanned: candidates.length,
+      scannedAt: Date.now(),
+      rows
+    };
+  }
+
   const api = Object.freeze({
     scan,
+    scanMultiTimeframe,
+    combineTimeframeResults,
     analyseCandles,
     calculateEMA,
     calculateRSI,
