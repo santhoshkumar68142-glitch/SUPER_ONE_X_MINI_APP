@@ -259,3 +259,37 @@ async def test_pocket_option_rejects_non_demo_endpoint_before_connect(monkeypatc
     with pytest.raises(RuntimeError, match="demo-api-"):
         await provider.connect()
     assert fake.disconnected is False
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_includes_current_forming_candle(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    fake = FakePocket()
+    from datetime import datetime, timezone
+    completed = SimpleNamespace(
+        timestamp=datetime.fromtimestamp(1800000000, tz=timezone.utc),
+        open=1.1, high=1.2, low=1.0, close=1.15, volume=12,
+    )
+    forming = SimpleNamespace(
+        timestamp=datetime.fromtimestamp(1800000060, tz=timezone.utc),
+        open=1.15, high=1.18, low=1.14, close=1.17, volume=4,
+    )
+    class Builder:
+        def get_current_candle(self): return forming
+    class Storage:
+        async def get_built_candles(self, asset, timeframe, count): return [completed]
+        def get_candle_builder(self, asset, timeframe=60): return Builder()
+    class Collector:
+        def __init__(self): self.storage = Storage()
+    provider = PocketOptionProvider(
+        client=fake, collector=Collector(), asset_factory=lambda value: value,
+    )
+    await provider.connect()
+    await provider.get_catalogue("regular")
+    candles = await provider.get_candles("EURUSD", "1m", 10)
+    assert len(candles) == 2
+    assert candles[-1]["timestamp"] == 1800000060000
+    assert candles[-1]["closed"] is False
+    await provider.close()
