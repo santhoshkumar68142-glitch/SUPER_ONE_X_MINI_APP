@@ -91,6 +91,7 @@
     for (let i = 50; i + expiryCandles < candles.length; i++) {
       const entryIndex = i + 1, targetIndex = i + expiryCandles;
       const signal = candles[i], entry = candles[entryIndex], target = candles[targetIndex];
+      if (Number.isFinite(options.fromSignalTime) && signal.time < options.fromSignalTime) continue;
       if (target.time - signal.time !== expirySeconds || entry.time - signal.time !== timeframeSeconds) continue;
       let contiguous = true;
       for (let j = entryIndex; j <= targetIndex; j++) {
@@ -130,5 +131,86 @@
     };
   }
 
-  window.SUPER_ONE_STRATEGY_LAB = Object.freeze({ compare, supportedExpiries: SUPPORTED_EXPIRIES.slice() });
+  function optimizeExpiries(input, options = {}) {
+    if (!Array.isArray(input)) throw new TypeError("Expiry optimization candles must be an array.");
+    const timeframeSeconds = Number(options.timeframeSeconds ?? 60);
+    const holdoutRatio = Number(options.holdoutRatio ?? 0.3);
+    const minimumTrainingTrades = Number(options.minimumTrainingTrades ?? 20);
+    const minimumHoldoutTrades = Number(options.minimumHoldoutTrades ?? 10);
+    if (!Number.isInteger(timeframeSeconds) || timeframeSeconds <= 0) throw new RangeError("A positive integer timeframe is required.");
+    if (!Number.isFinite(holdoutRatio) || holdoutRatio < 0.2 || holdoutRatio > 0.5) throw new RangeError("Holdout ratio must be between 0.20 and 0.50.");
+    if (!Number.isInteger(minimumTrainingTrades) || minimumTrainingTrades < 1 ||
+        !Number.isInteger(minimumHoldoutTrades) || minimumHoldoutTrades < 1) {
+      throw new RangeError("Minimum trade samples must be positive integers.");
+    }
+    const now = Date.now();
+    const candles = input.filter(c =>
+      c && [c.time,c.open,c.high,c.low,c.close,c.volume,c.closeTime].every(Number.isFinite) &&
+      c.open > 0 && c.high >= Math.max(c.open,c.close) && c.low <= Math.min(c.open,c.close) &&
+      c.low > 0 && c.volume >= 0 && c.closeTime < now
+    ).slice().sort((a,b)=>a.time-b.time);
+    const expiries = SUPPORTED_EXPIRIES.filter(value => value % timeframeSeconds === 0);
+    if (!expiries.length) return {
+      status:"NO_COMPATIBLE_EXPIRY", timeframeSeconds, candidates:[], selected:null,
+      note:"No supported binary expiry can be represented exactly by this candle timeframe."
+    };
+    const splitIndex = Math.floor(candles.length * (1 - holdoutRatio));
+    if (splitIndex < 60 || candles.length - splitIndex < 60) return {
+      status:"INSUFFICIENT_HISTORY", timeframeSeconds, candlesTested:candles.length,
+      candidates:[], selected:null,
+      note:"More chronological candle history is required for separate training and holdout periods."
+    };
+    const trainingCandles = candles.slice(0,splitIndex);
+    const holdoutCandles = candles.slice(Math.max(0,splitIndex-50));
+    const holdoutStartTime = candles[splitIndex].time;
+    const candidates = [];
+    for (const expirySeconds of expiries) {
+      const report = compare(trainingCandles,{expirySeconds,timeframeSeconds});
+      for (const strategy of report.strategies) {
+        candidates.push({
+          expirySeconds,
+          strategy:strategy.name,
+          training:{
+            trades:strategy.trades,wins:strategy.wins,losses:strategy.losses,draws:strategy.draws,
+            winRate:strategy.winRate,netUnits:strategy.netUnits,maxDrawdownUnits:strategy.maxDrawdownUnits
+          }
+        });
+      }
+    }
+    const qualified = candidates.filter(item=>item.training.trades>=minimumTrainingTrades);
+    qualified.sort((a,b)=>
+      b.training.netUnits-a.training.netUnits ||
+      (b.training.winRate??-1)-(a.training.winRate??-1) ||
+      a.training.maxDrawdownUnits-b.training.maxDrawdownUnits ||
+      b.training.trades-a.training.trades
+    );
+    if (!qualified.length) return {
+      status:"INSUFFICIENT_TRAINING",timeframeSeconds,candlesTested:candles.length,
+      trainingCandles:trainingCandles.length,holdoutCandles:candles.length-splitIndex,
+      candidates,selected:null,
+      note:"No expiry/strategy combination reached the minimum training sample. No best expiry is published."
+    };
+    const best=qualified[0];
+    const holdoutReport=compare(holdoutCandles,{
+      expirySeconds:best.expirySeconds,timeframeSeconds,fromSignalTime:holdoutStartTime
+    });
+    const held=holdoutReport.strategies.find(item=>item.name===best.strategy);
+    const holdout={
+      trades:held.trades,wins:held.wins,losses:held.losses,draws:held.draws,
+      winRate:held.winRate,netUnits:held.netUnits,maxDrawdownUnits:held.maxDrawdownUnits
+    };
+    const status=holdout.trades>=minimumHoldoutTrades?"OUT_OF_SAMPLE_CHECKED":"INSUFFICIENT_HOLDOUT";
+    return {
+      status,timeframeSeconds,candlesTested:candles.length,
+      trainingCandles:trainingCandles.length,holdoutCandles:candles.length-splitIndex,
+      holdoutStartTime,minimumTrainingTrades,minimumHoldoutTrades,
+      candidates:candidates.sort((a,b)=>b.training.netUnits-a.training.netUnits),
+      selected:{expirySeconds:best.expirySeconds,strategy:best.strategy,training:best.training,holdout},
+      note:status==="OUT_OF_SAMPLE_CHECKED"
+        ?"Expiry and strategy selected using the earlier training period only. The selected combination is reported on a later untouched chronological holdout. This is historical research, not a future win probability or broker payout simulation."
+        :"The selected training candidate did not reach the minimum holdout sample. No reliable out-of-sample conclusion is published."
+    };
+  }
+
+  window.SUPER_ONE_STRATEGY_LAB = Object.freeze({ compare, optimizeExpiries, supportedExpiries: SUPPORTED_EXPIRIES.slice() });
 })();
