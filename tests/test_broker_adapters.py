@@ -311,4 +311,4 @@ def test_registry_can_be_locked_to_one_provider(monkeypatch):
     monkeypatch.setenv("BROKER_PROVIDER", "quotex")
     registry = ProviderRegistry()
     assert registry.enabled_provider == "quotex"
-    assert registry.status("pocket_option") == "NOT_VERIFIED"
+    assert registry.status("pocket_option") == "DISCONNECTED"
