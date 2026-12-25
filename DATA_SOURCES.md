@@ -259,7 +259,7 @@ A provider is approved only when:
 
 Device alerts are opt-in and require browser notification permission. Signal alerts are gated to fresh Binance Spot WebSocket data and are not emitted from Coinbase REST snapshots. Alerts are research notices, not broker prices or trade instructions.
 
-Optional Cloudflare Worker exposes /health and protected /telegram-alert. Configure TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID and ALERT_API_KEY as secrets and ALLOWED_ORIGINS as a comma-separated variable. Never put ALERT_API_KEY in a public frontend bundle.
+Cloudflare Worker exposes /health and /telegram-alert. Configure TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID and ALLOWED_TELEGRAM_USER_IDS as protected Worker secrets/variables, plus ALLOWED_ORIGINS. The Worker verifies Telegram Mini App initData HMAC, auth age, exact allowed origin and Telegram user allowlist. No alert API key is placed in the frontend.
 
 
 13. Current Implemented Research Engines
@@ -291,3 +291,29 @@ Pre-advance EMA50 requires at least 50 valid completed candles. Relative volume 
 16. Advanced price-action diagnostics
 
 Pattern, support/resistance, breakout and possible fakeout labels are calculated from completed Binance Spot OHLCV candles. Invalid OHLC geometry, explicitly open candles and candles with a future close timestamp are excluded. ATR supplies a tolerance band; relative volume compares the latest completed candle with the prior 20 completed candles. A volume-backed breakout remains a candidate, not confirmed continuation; later retest/continuation validation is not yet implemented. The optional price-action score is a heuristic ranking input only and is not a calibrated probability or broker-feed confirmation.
+
+
+17. Broker-feed verification research (reviewed 25 December 2026)
+
+Official broker documentation reviewed:
+- Quotex Service Agreement defines its asset rate as determined by the company using information from central banks, trading floors and liquidity providers, and defines the quote flow as quotes displayed in its Trading Terminal. It does not provide a public developer API specification in the reviewed document: https://quotex.com/documents/en/Service_Agreement_QTX.pdf
+- Pocket Option Public Offer describes its own paid quotation sources and states that other companies' quotes cannot be taken into account when considering disputes. It also describes its terminal's price calculation and execution model: https://pocketoption.com/en/public-offer
+
+Independent data-vendor research (not broker APIs or broker endorsements):
+- OTCharts advertises read-only Quotex and Pocket Option market-data books with its own API keys. Its published free tier is limited to one selected book, five instruments, 200 requests in the first month and no live streaming; live streams start on a paid tier. The vendor explicitly says it is not affiliated with either broker: https://otcharts.com/quotex-api and https://otcharts.com/pocket-option-api
+- OTCFeed advertises platform-specific OTC candles and forming-candle streams. Its published free tier is 15 minutes delayed, three days of history, five pairs per day and 50 requests per day; live streams are on a paid tier. It explicitly says it is independent and not affiliated with Pocket Option: https://otcfeed.com/pocket-option-api
+
+Decision:
+- These vendors are independent data intermediaries, not official Quotex/Pocket Option APIs. Their product claims have not been independently matched against a logged-in broker terminal for every symbol, candle boundary, payout or quote.
+- Delayed free-tier data cannot qualify a live binary entry. No third-party feed is enabled as LIVE in this app.
+- Do not import vendor symbol lists into the selectable live market catalogue until the user has configured an approved key, the vendor's current plan and usage terms have been checked, and each instrument has passed timestamp/OHLC/price comparison against the corresponding broker terminal.
+- Keep Quotex regular/OTC and Pocket Option regular/OTC as separate books. Never map one broker's symbol IDs or candles to the other.
+- Until those checks are completed, broker feed status remains NOT VERIFIED and broker-specific CALL/PUT entry alerts remain blocked. Binance/Coinbase spot data is reference research only.
+
+18. Calibration and expiry research safeguards
+
+- The score calibration engine sorts historical outcomes chronologically, excludes draws from directional hit-rate denominators, separates earlier training observations from a later holdout and publishes score-bucket hit rates only when the minimum sample is met.
+- Calibration results are empirical historical holdout rates, not forward probabilities. A 95% Wilson interval is displayed for qualified score buckets. Insufficient sample sizes produce no calibrated rate.
+- The expiry optimizer selects a strategy/expiry combination on an earlier candle segment and evaluates only that selected combination on a later holdout segment. Compatible expiries depend on the selected candle timeframe.
+- Current candle feeds do not contain broker tick-level entry prices. Therefore the app does not claim to optimize intrabar entry delay; its backtests use the next candle open and exact expiry candle close.
+- These historical evaluations use Binance Spot reference candles until a broker-specific feed has been verified. They do not model broker payout, spread, fees, latency or execution.
