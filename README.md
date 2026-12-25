@@ -38,3 +38,6 @@ Device alerts require user permission, enabled notification settings, a fresh Bi
 ## Disclaimer
 
 Experimental research only. Signals can be wrong. No guaranteed accuracy, profitability or trading outcome.
+
+
+Selected-pair MTF confirmation is refreshed automatically after instrument selection and every two minutes while a fresh Binance stream is connected. Primary CALL/PUT output remains WAIT until at least four supported completed-candle timeframes agree with the selected instrument's directional setup. This confirmation is based on Binance Spot reference candles, not a binary broker feed.
