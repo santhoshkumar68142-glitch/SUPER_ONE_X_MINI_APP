@@ -1272,20 +1272,17 @@ async async function changeInstrument(symbol) {
   }
 }
 
-async function changeTimeframe(interval) {
+async async function changeTimeframe(interval) {
   if (!INTERVALS[interval]) return;
-
+  if (state.provider === "coinbase" && !["1m","5m","15m","1h","4h","1d"].includes(interval)) {
+    showNotice("Coinbase does not provide " + interval + " candles. Choose 1m, 5m, 15m, 1h, 4h or 1d.");
+    return;
+  }
   state.interval = interval;
-
-  document.querySelectorAll(".timeframe").forEach((button) => {
-    button.classList.toggle(
-      "active",
-      button.dataset.timeframe === interval
-    );
+  document.querySelectorAll(".timeframe").forEach(button => {
+    button.classList.toggle("active", button.dataset.timeframe === interval);
   });
-
   setText("signalExpiry", INTERVALS[interval].label);
-
   await changeInstrument(state.symbol);
 }
 
