@@ -58,3 +58,14 @@ Development additions
 - Alerts gated to fresh LIVE Binance WebSocket data.
 - Technical diagnostics: EMA 9/21/50, RSI 14, MACD line, ATR 14, volatility, support/resistance, candle-pattern heuristics and swing structure.
 - Optional Cloudflare Worker Telegram endpoint. Configure TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ALERT_API_KEY and ALLOWED_ORIGINS as Worker secrets/vars. Never commit secrets. A trusted server-side caller is required; do not expose ALERT_API_KEY in frontend code.
+
+
+Latest research modules
+
+- ICT/SMC candle-structure diagnostics: BOS/CHoCH candidates, liquidity-sweep candidates, FVG candidates and displacement zones.
+- Pair suitability ranking with transparent trend, liquidity and volatility components.
+- Live entry timing validation with monitoring/checkpoint/final-check/entry-window states.
+- Binary expiry selection remains separate from chart timeframe.
+- Strategy Lab compares trend, momentum and breakout rules on completed historical candles.
+
+Limitations: Binance Spot and Coinbase Exchange data are crypto spot references, not Quotex/Pocket Option broker quotes. ICT/SMC outputs are candle-only heuristics. No OTC, Forex, stock, commodity or index feed is claimed as integrated. No live entry is allowed from a REST snapshot.
