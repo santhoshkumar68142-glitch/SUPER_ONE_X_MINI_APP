@@ -749,11 +749,28 @@ function renderICTDiagnostics(candles) {
 function updateSignalAnalysis() {
   if (state.market !== "crypto") return;
 
-  const analysis = analyseCandles();
+  const rawAnalysis = analyseCandles();
   const timing = getTimingState();
+  const feedStatus = state.provider === "binance" && state.connected ? "LIVE" : "SNAPSHOT";
+  const quality = window.SUPER_ONE_SIGNAL_QUALITY?.evaluate({
+    analysis: rawAnalysis,
+    phase: timing.phase,
+    feedStatus,
+    feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
+    candleCount: state.candles.filter(c => c.closed).length,
+    minimumScore: window.SUPER_ONE_SETTINGS?.get().minimumScore || 60
+  }) || { direction: "WAIT", score: 0, reason: "Signal quality engine unavailable." };
+  const analysis = { ...rawAnalysis, direction: quality.direction, score: quality.score };
+  const preAdvance = window.SUPER_ONE_PRE_ADVANCE?.evaluate({ candles: state.candles });
+  if (preAdvance) {
+    setText("preAdvanceDirection", preAdvance.direction);
+    setText("preAdvanceScore", preAdvance.ready ? preAdvance.score + "/100" : "--");
+    setText("preAdvanceRsi", preAdvance.ready ? preAdvance.rsi : "--");
+    setText("preAdvanceReason", preAdvance.reason);
+  }
 
-  let displayDirection = analysis.direction;
-  let description = "Rule-based directional setup detected";
+  let displayDirection = quality.direction;
+  let description = "Quality-filtered directional setup";
 
   if (!state.connected) {
     displayDirection = "WAIT";
@@ -934,9 +951,20 @@ function handleClosedCandle(candle) {
 }
 
 function renderAlertHistory(rows){
-  const target=$("intelAlerts");if(!target)return;
-  if(!rows.length){target.innerHTML='<p class="empty-state">No signal alerts recorded.</p>';return;}
-  target.innerHTML=rows.slice(0,8).map(item=>'<div class="scanner-result-row"><strong>'+String(item.symbol).replace(/[&<>"]/g,"")+'</strong><span>'+String(item.direction)+'</span><span>'+String(item.timeframe)+' · '+String(item.score)+'/100</span></div>').join("");
+  ["intelAlerts","alertsCentreList"].forEach(id=>{
+    const target=$(id);if(!target)return;
+    target.replaceChildren();
+    if(!rows.length){const empty=document.createElement("p");empty.className="empty-state";empty.textContent="No qualifying signal alerts recorded.";target.appendChild(empty);return;}
+    rows.slice(0,id==="alertsCentreList"?50:8).forEach(item=>{
+      const row=document.createElement("div");row.className="scanner-result-row";
+      row.style.display="grid";row.style.gridTemplateColumns="1fr .8fr 1fr";row.style.gap="8px";row.style.padding="11px 5px";row.style.borderBottom="1px solid #1d2b43";
+      const symbol=document.createElement("strong");symbol.textContent=String(item.symbol||"UNKNOWN");
+      const direction=document.createElement("span");direction.textContent=String(item.direction||"WAIT");direction.style.color=item.direction==="CALL"?"#00e6a0":"#ff496c";
+      const detail=document.createElement("span");detail.textContent=String(item.timeframe||"--")+" · "+String(item.phase||"")+" · "+String(item.score??"--")+"/100";
+      row.append(symbol,direction,detail);target.appendChild(row);
+    });
+  });
+  setText("alertsCentreStatus",rows.length+" RECORDED");
 }
 function renderHistory() {
   const container = $("signalHistory");
