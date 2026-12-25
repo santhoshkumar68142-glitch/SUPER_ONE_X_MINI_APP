@@ -243,6 +243,29 @@ async def test_pocket_adapter_rejects_malformed_collector_candle(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_pocket_option_closes_socket_when_demo_verification_request_fails(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+
+    class BrokenBalanceEmit(FakePocketEmit):
+        async def get_balance(self):
+            raise RuntimeError("balance request failed")
+
+    class BrokenBalancePocket(FakePocket):
+        def __init__(self):
+            super().__init__()
+            self.emit = BrokenBalanceEmit(self)
+
+    fake = BrokenBalancePocket()
+    provider = PocketOptionProvider(client=fake, collector=object(), asset_factory=lambda value: value)
+    with pytest.raises(RuntimeError, match="balance request failed"):
+        await provider.connect()
+    assert fake.disconnected is True
+    assert provider.authenticated is False
+    assert provider.demo_confirmed is False
+
+
 async def test_pocket_option_rejects_server_confirmed_live_account(monkeypatch):
     monkeypatch.setenv("PO_SESSION", "test-session")
     monkeypatch.setenv("PO_UID", "123")
