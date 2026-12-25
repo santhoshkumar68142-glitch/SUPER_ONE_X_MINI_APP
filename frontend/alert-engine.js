@@ -51,6 +51,24 @@
     return { supported: true, permission };
   }
 
+  function deliverTelegram(detail) {
+    const endpoint = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim();
+    const initData = window.Telegram?.WebApp?.initData;
+    const status = document.getElementById("telegramDeliveryStatus");
+    const note = document.getElementById("telegramDeliveryNote");
+    if (!endpoint) { if(status)status.textContent="NOT CONFIGURED"; if(note)note.textContent="Deploy the Worker and configure its HTTPS URL in the super-one-worker-url meta tag."; return; }
+    if (!initData) { if(status)status.textContent="OPEN IN TELEGRAM"; if(note)note.textContent="Telegram delivery requires an authenticated Telegram Mini App session."; return; }
+    let target;
+    try { target=new URL(endpoint); if(target.protocol!=="https:")throw new Error("HTTPS required"); }
+    catch { if(status)status.textContent="INVALID WORKER URL"; return; }
+    if(status)status.textContent="SENDING";
+    const base=target.origin+target.pathname.replace(/\\/$/,"");
+    fetch(base+"/telegram-alert",{method:"POST",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},
+      body:JSON.stringify({direction:detail.direction,symbol:detail.symbol,timeframe:detail.timeframe,expirySeconds:Number(detail.expirySeconds||60),score:Number(detail.score)})})
+      .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"Delivery failed");if(status)status.textContent="DELIVERED";if(note)note.textContent="Telegram alert delivered by the configured Worker.";})
+      .catch(error=>{if(status)status.textContent="DELIVERY FAILED";if(note)note.textContent=error.message||"Telegram delivery failed.";});
+  }
+
   function process(detail = {}) {
     const {
       direction, phase, symbol, timeframe, score, feedStatus,
