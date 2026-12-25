@@ -113,7 +113,7 @@
       losses,
       draws,
       winRate: decisive ? Number(((wins / decisive) * 100).toFixed(2)) : null,
-      trades: trades.slice(-50).reverse(),
+      trades: (options.includeAllTrades === true ? trades : trades.slice(-50)).slice().reverse(),
       note: "Entry simulated at the next candle open; outcome measured against the exact candle close at " +
         (expirySeconds / 60) + "-minute expiry. Missing expiry candles are skipped. Excludes broker payout, fees, spread, slippage, execution and out-of-sample validation."
     };
