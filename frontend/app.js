@@ -271,7 +271,11 @@ async function loadBrokerMarketCatalogue(requestId, broker) {
   const book = $("brokerBookSelect")?.value || "regular";
   const client = window.SUPER_ONE_BROKER_FEED;
   if (!client) { selector.innerHTML = '<option value="">Broker client unavailable</option>'; setConnection(false, "BROKER CLIENT UNAVAILABLE"); return; }
-  stopSocket(); stopBrokerPolling(); setConnection(false, "BROKER CATALOGUE CHECKING");
+  stopSocket(); stopBrokerPolling();
+  state.candles=[]; state.lastMessageTime=null; state.lastStreamMessageTime=null;
+  if(state.candleSeries)state.candleSeries.setData([]);
+  setConnection(false, "BROKER CATALOGUE CHECKING");
+  setText("signalDirection","WAIT"); setText("signalProbability","--/100");
   setText("brokerFeedStatus", "CHECKING");
   try {
     const result = await client.catalogue(broker, book);
@@ -380,6 +384,13 @@ function handleMarketChange() {
   const selector = $("marketType");
   if (!selector) return;
   state.market = selector.value;
+  if (isBrokerProvider() && state.market !== "binary") {
+    state.market = "binary";
+    selector.value = "binary";
+    showNotice("Quotex and Pocket Option instruments are loaded through Binary Broker mode. Select a different market provider to use public crypto feeds.");
+    loadMarketCatalogue();
+    return;
+  }
   if (state.market === "binary" && isBrokerProvider()) { loadMarketCatalogue(); return; }
   if (state.market !== "crypto") {
     stopSocket();
