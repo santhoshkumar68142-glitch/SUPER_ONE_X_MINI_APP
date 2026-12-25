@@ -55,7 +55,7 @@ export default {
    const path=url.pathname.slice("/broker-feed/".length);
    const safe=/^v1\/providers$/.test(path)||/^v1\/catalogue\/(quotex|pocket_option)\/(regular|otc)$/.test(path)||/^v1\/candles\/(quotex|pocket_option)\/(regular|otc)\/[A-Za-z0-9._-]{1,64}$/.test(path);
    if(!safe)return json({ok:false,error:"Unsupported broker feed route"},404,cors);
-   const brokerMatch=path.match(/^v1\\/(?:catalogue|candles)\\/(quotex|pocket_option)\\//);
+   const brokerMatch=path.match(/^v1\/(?:catalogue|candles)\/(quotex|pocket_option)\//);
    const broker=brokerMatch?.[1]||"";
    const gatewayUrl=broker==="quotex"
     ? (env.QUOTEX_FEED_GATEWAY_URL||env.BROKER_FEED_GATEWAY_URL)
@@ -71,7 +71,7 @@ export default {
    const query=new URLSearchParams();
    if(url.searchParams.has("timeframe"))query.set("timeframe",url.searchParams.get("timeframe"));
    if(url.searchParams.has("limit"))query.set("limit",url.searchParams.get("limit"));
-   const upstreamBase=String(gatewayUrl).replace(/\\/+$/,"");
+   const upstreamBase=String(gatewayUrl).replace(/\/+$/,"");
    let upstream;
    try {
     upstream=await fetch(upstreamBase+"/"+path+(query.size?"?"+query.toString():""),{
