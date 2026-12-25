@@ -173,6 +173,23 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         candles = await storage.get_built_candles(
             asset, timeframe=period, count=min(max(limit, 1), 1000),
         )
+        # Include the currently forming candle as well as completed candles so
+        # the chart reflects live ticks between candle boundaries.
+        builder_factory = getattr(storage, "get_candle_builder", None)
+        if callable(builder_factory):
+            builder = builder_factory(asset, timeframe=period)
+            current_candle = builder.get_current_candle()
+            if current_candle is not None:
+                current_stamp = _value(current_candle, "timestamp")
+                if hasattr(current_stamp, "timestamp"):
+                    current_stamp = current_stamp.timestamp()
+                if not any(
+                    int(float(_value(item, "timestamp").timestamp()
+                              if hasattr(_value(item, "timestamp"), "timestamp")
+                              else _value(item, "timestamp"))) == int(float(current_stamp))
+                    for item in candles
+                ):
+                    candles = [*candles, current_candle]
         normalized = []
         for candle in candles or []:
             timestamp = _value(candle, "timestamp")
