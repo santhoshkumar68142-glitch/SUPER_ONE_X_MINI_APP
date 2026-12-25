@@ -45,7 +45,8 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         # This application is permanently demo-only. Reject an explicit live-mode
         # setting and non-demo Socket.IO endpoints before creating a client/socket.
         demo_setting = os.getenv("PO_IS_DEMO", "true").strip().lower()
-        if demo_setting not in {"1", "true", "yes", "on"}:
+        demo_only = demo_setting in {"1", "true", "yes", "on"}
+        if not demo_only:
             raise RuntimeError("Pocket Option live-account mode is disabled; set PO_IS_DEMO=true")
         region = os.getenv("PO_REGION", "wss://demo-api-eu.po.market").strip()
         parsed_region = urlsplit(region)
@@ -95,7 +96,7 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         self.connected = True
         await self.client.emit.auth({
             "session": os.getenv("PO_SESSION", "").strip(),
-            "isDemo": 1 if os.getenv("PO_IS_DEMO", "true").lower() == "true" else 0,
+            "isDemo": int(demo_only),
             "uid": int(os.getenv("PO_UID", "0")),
             "platform": 2,
             "isFastHistory": True,
