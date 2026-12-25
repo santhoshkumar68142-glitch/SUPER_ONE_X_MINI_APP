@@ -1672,6 +1672,77 @@ async function runHistoricalBacktest() {
   }
 }
 
+async function runWalkForwardCalibration() {
+  const button = $("runCalibrationButton");
+  const timeframe = state.interval;
+  const expirySeconds = Number($("strategyExpiry")?.value || 60);
+  const timeframeSeconds = Math.floor((INTERVALS[timeframe]?.milliseconds || 0) / 1000);
+  const status = $("calibrationStatus");
+  if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
+    setText("calibrationStatus", "SOURCE UNAVAILABLE");
+    setText("calibrationSummary", "Calibration requires verified Binance Spot historical candles.");
+    return;
+  }
+  if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_CALIBRATION) {
+    setText("calibrationStatus", "ENGINE UNAVAILABLE");
+    return;
+  }
+  if (!Number.isFinite(timeframeSeconds) || timeframeSeconds <= 0 || expirySeconds % timeframeSeconds !== 0) {
+    setText("calibrationStatus", "INCOMPATIBLE EXPIRY");
+    setText("calibrationSummary", "Choose an expiry evenly divisible by the selected chart timeframe.");
+    return;
+  }
+  if (state.strategyBusy) return;
+  state.strategyBusy = true;
+  if (button) { button.disabled = true; button.textContent = "EVALUATING HOLDOUT..."; }
+  if (status) status.textContent = "RUNNING";
+  setText("calibrationSummary", "Fetching historical candles and evaluating a chronological holdout. No live signal settings are changed.");
+  try {
+    const rows = await window.SUPER_ONE_PROVIDERS.Binance.getCandles(state.symbol, timeframe, 1000);
+    const duration = INTERVALS[timeframe].milliseconds;
+    const completed = rows.map(c => ({ ...c, closeTime: c.timestamp + duration - 1 }))
+      .filter(c => c.closeTime < Date.now());
+    const backtest = window.SUPER_ONE_BACKTEST.run(completed, {
+      expirySeconds, timeframeSeconds, includeAllTrades: true
+    });
+    const report = window.SUPER_ONE_CALIBRATION.evaluate(backtest.trades, {
+      holdoutRatio: 0.3, minimumBucketSamples: 20
+    });
+    setText("calibrationStatus", report.status);
+    setText("calibrationSummary",
+      state.symbol + " · " + timeframe.toUpperCase() + " · " + (expirySeconds / 60) +
+      "m expiry · " + report.trainingSamples + " training outcomes · " +
+      report.holdoutSamples + " held-out outcomes · " +
+      (report.holdoutHitRate === null ? "No holdout hit rate" : report.holdoutHitRate.toFixed(2) + "% holdout hit rate") +
+      " · " + report.drawsExcluded + " draws excluded. " + report.note);
+    const host = $("calibrationBuckets");
+    if (host) {
+      host.replaceChildren();
+      report.buckets.forEach(bucket => {
+        const row = document.createElement("div");
+        row.className = "strategy-rank-row";
+        const label = document.createElement("span");
+        label.textContent = bucket.label + " score · " + bucket.holdoutSamples +
+          " holdout / " + bucket.trainingSamples + " train";
+        const value = document.createElement("b");
+        value.textContent = bucket.qualified
+          ? bucket.observedHitRate.toFixed(1) + "% (" +
+            bucket.confidenceInterval95.lower.toFixed(1) + "–" +
+            bucket.confidenceInterval95.upper.toFixed(1) + "%)"
+          : "INSUFFICIENT SAMPLE";
+        row.append(label, value);
+        host.appendChild(row);
+      });
+    }
+  } catch (error) {
+    setText("calibrationStatus", "CALIBRATION ERROR");
+    setText("calibrationSummary", error.message || "Historical calibration could not be completed.");
+  } finally {
+    state.strategyBusy = false;
+    if (button) { button.disabled = false; button.textContent = "RUN OUT-OF-SAMPLE CALIBRATION"; }
+  }
+}
+
 async function runStrategyComparison(){
  const button=$("runStrategyButton");
  if(state.provider!=="binance"||state.market!=="crypto"||!state.symbol){
@@ -1867,6 +1938,7 @@ function setupEventListeners() {
   const selectedMtfButton=$("runSelectedMtfButton");if(selectedMtfButton)selectedMtfButton.addEventListener("click",runSelectedPairMTF);
   const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
   const strategyButton=$("runStrategyButton");if(strategyButton)strategyButton.addEventListener("click",runStrategyComparison);
+  const calibrationButton=$("runCalibrationButton");if(calibrationButton)calibrationButton.addEventListener("click",runWalkForwardCalibration);
   $("exportHistoryButton")?.addEventListener("click",exportFilteredHistory);
   ["historyResultFilter","historyExpiryFilter","historySymbolFilter"].forEach(id=>{
     const control=$(id); if(!control)return;
