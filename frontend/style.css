@@ -1000,3 +1000,11 @@ select:focus {
 .intel-grid strong,.intel-levels strong{display:block;margin-top:7px;color:var(--cyan);font-size:13px;overflow-wrap:anywhere}
 .intel-levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 @media(max-width:360px){.intel-grid{grid-template-columns:1fr}.intel-levels strong{font-size:10px}}
+
+/* STRATEGY LAB */
+.strategy-result{display:grid;gap:5px;padding:13px 6px;border-bottom:1px solid var(--border)}
+.strategy-result strong{font-size:11px;letter-spacing:.5px}
+.strategy-result span{font-size:10px;color:var(--muted)}
+.strategy-result b{font-size:13px;color:var(--cyan)}
+.expiry-control{margin-top:10px}
+@media(max-width:520px){.bottom-nav{grid-template-columns:repeat(7,minmax(68px,1fr));overflow-x:auto}.nav-btn{white-space:nowrap}}
