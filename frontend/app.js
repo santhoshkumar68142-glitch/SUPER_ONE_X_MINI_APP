@@ -2069,7 +2069,25 @@ function setupEventListeners() {
 
 /* START */
 
+function initializeTelegramMiniApp() {
+  const webApp = window.Telegram?.WebApp;
+  if (!webApp) return false;
+  try {
+    webApp.ready();
+    webApp.expand();
+    webApp.setHeaderColor?.("#070a12");
+    webApp.setBackgroundColor?.("#070a12");
+    webApp.setBottomBarColor?.("#070a12");
+    document.documentElement.classList.add("telegram-mini-app");
+    return true;
+  } catch (error) {
+    console.warn("Telegram Mini App initialization was limited:", error);
+    return false;
+  }
+}
+
 async function startApplication() {
+  initializeTelegramMiniApp();
   initializeChart();
   setupEventListeners();
   loadSavedHistory();
