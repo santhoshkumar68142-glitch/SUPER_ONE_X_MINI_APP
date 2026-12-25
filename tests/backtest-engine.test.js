@@ -7,70 +7,121 @@ await import("../frontend/backtest-engine.js");
 
 const backtest = globalThis.SUPER_ONE_BACKTEST;
 
-test("backtest engine is exposed", () => {
-  assert.equal(typeof backtest.run, "function");
-  assert.equal(typeof backtest.evaluateDirection, "function");
-});
-
-test("CALL and PUT outcomes use the next candle open-to-close move", () => {
-  assert.equal(backtest.evaluateDirection("CALL", { open: 100, close: 101 }), "WIN");
-  assert.equal(backtest.evaluateDirection("CALL", { open: 100, close: 99 }), "LOSS");
-  assert.equal(backtest.evaluateDirection("PUT", { open: 100, close: 99 }), "WIN");
-  assert.equal(backtest.evaluateDirection("PUT", { open: 100, close: 101 }), "LOSS");
-  assert.equal(backtest.evaluateDirection("CALL", { open: 100, close: 100 }), "DRAW");
-});
-
-test("backtest uses the following candle and reports evaluated outcomes", () => {
+function makeCandles(count, timeframeSeconds = 60) {
   const now = Date.now();
-  const candles = Array.from({ length: 42 }, (_, index) => ({
-    time: Math.floor((now - (42 - index) * 60000) / 1000),
+  const stepMs = timeframeSeconds * 1000;
+  const start = Math.floor((now - (count + 2) * stepMs) / stepMs) * timeframeSeconds;
+  return Array.from({ length: count }, (_, index) => ({
+    time: start + index * timeframeSeconds,
     open: 100,
     high: 102,
     low: 98,
     close: 100,
     volume: 1000,
-    closeTime: now - (42 - index) * 60000
+    closeTime: (start + (index + 1) * timeframeSeconds) * 1000 - 1
   }));
-  candles[40] = { ...candles[40], open: 100, close: 101 };
-  candles[41] = { ...candles[41], open: 100, close: 99 };
+}
 
+test("backtest engine is exposed with supported expiry values", () => {
+  assert.equal(typeof backtest.run, "function");
+  assert.equal(typeof backtest.evaluateDirection, "function");
+  assert.deepEqual(backtest.SUPPORTED_EXPIRIES, [60, 120, 180, 300, 600]);
+});
+
+test("CALL and PUT outcomes compare expiry close with entry open", () => {
+  assert.equal(backtest.evaluateDirection("CALL", { entryPrice: 100, close: 101 }), "WIN");
+  assert.equal(backtest.evaluateDirection("CALL", { entryPrice: 100, close: 99 }), "LOSS");
+  assert.equal(backtest.evaluateDirection("PUT", { entryPrice: 100, close: 99 }), "WIN");
+  assert.equal(backtest.evaluateDirection("PUT", { entryPrice: 100, close: 101 }), "LOSS");
+  assert.equal(backtest.evaluateDirection("CALL", { entryPrice: 100, close: 100 }), "DRAW");
+});
+
+test("one-minute expiry settles on the next candle close", () => {
+  const candles = makeCandles(42);
+  candles[40] = { ...candles[40], open: 100, close: 101 };
+  candles[41] = { ...candles[41], open: 101, close: 102 };
   const result = backtest.run(candles, {
+    expirySeconds: 60,
+    timeframeSeconds: 60,
     analyse: history => ({
       direction: history.length === 40 ? "CALL" : "PUT",
       score: 65
     })
   });
-
   assert.equal(result.candlesTested, 42);
   assert.equal(result.totalSignals, 2);
-  assert.equal(result.wins, 2);
-  assert.equal(result.losses, 0);
-  assert.equal(result.winRate, 100);
+  assert.equal(result.wins, 1);
+  assert.equal(result.losses, 1);
   assert.equal(result.trades[0].entryPrice, 100);
+  assert.equal(result.trades[0].exitPrice, 102);
+});
+
+test("two-minute expiry compares entry open with candle close two minutes later", () => {
+  const candles = makeCandles(44);
+  candles[40] = { ...candles[40], open: 100, close: 101 };
+  candles[41] = { ...candles[41], open: 105, close: 106 };
+  candles[42] = { ...candles[42], open: 106, close: 99 };
+  const result = backtest.run(candles, {
+    expirySeconds: 120,
+    timeframeSeconds: 60,
+    analyse: history => history.length === 40
+      ? { direction: "CALL", score: 70 }
+      : { direction: "WAIT", score: 0 }
+  });
+  assert.equal(result.totalSignals, 1);
+  assert.equal(result.trades[0].entryPrice, 105);
+  assert.equal(result.trades[0].exitPrice, 99);
+  assert.equal(result.trades[0].result, "LOSS");
+  assert.equal(result.trades[0].exitTime - result.trades[0].entryTime, 120);
+});
+
+test("five-minute chart supports five-minute expiry with exact close", () => {
+  const candles = makeCandles(43, 300);
+  candles[41] = { ...candles[41], open: 200, close: 199 };
+  candles[42] = { ...candles[42], open: 199, close: 201 };
+  const result = backtest.run(candles, {
+    expirySeconds: 300,
+    timeframeSeconds: 300,
+    analyse: history => history.length === 40
+      ? { direction: "CALL", score: 70 }
+      : { direction: "WAIT", score: 0 }
+  });
+  assert.equal(result.totalSignals, 1);
+  assert.equal(result.trades[0].entryPrice, 200);
+  assert.equal(result.trades[0].exitPrice, 201);
+  assert.equal(result.trades[0].result, "WIN");
+});
+
+test("backtest skips signals when exact expiry candle is missing", () => {
+  const candles = makeCandles(44);
+  candles.splice(41, 1);
+  const result = backtest.run(candles, {
+    expirySeconds: 120,
+    timeframeSeconds: 60,
+    analyse: history => history.length === 40
+      ? { direction: "CALL", score: 70 }
+      : { direction: "WAIT", score: 0 }
+  });
+  assert.equal(result.totalSignals, 0);
+});
+
+test("backtest rejects expiry and timeframe combinations it cannot represent", () => {
+  assert.throws(() => backtest.run([], { expirySeconds: 90, timeframeSeconds: 60 }), /Unsupported binary expiry/);
+  assert.throws(() => backtest.run([], { expirySeconds: 60, timeframeSeconds: 300 }), /cannot represent this expiry/);
 });
 
 test("backtest returns no trades when history is insufficient", () => {
-  const now = Date.now();
-  const candles = Array.from({ length: 20 }, (_, index) => ({
-    time: Math.floor((now - (20 - index) * 60000) / 1000),
-    open: 100,
-    high: 101,
-    low: 99,
-    close: 100,
-    volume: 1000,
-    closeTime: now - (20 - index) * 60000
-  }));
-  const result = backtest.run(candles, {
-    analyse: () => ({ direction: "WAIT", score: 0 })
-  });
+  const candles = makeCandles(20);
+  const result = backtest.run(candles, { analyse: () => ({ direction: "WAIT", score: 0 }) });
   assert.equal(result.totalSignals, 0);
   assert.equal(result.winRate, null);
 });
+
 test("backtest engine rejects non-array input", () => {
   assert.throws(() => backtest.run(null), /must be an array/);
 });
 
-test("invalid next-candle prices are not counted as outcomes", () => {
-  assert.equal(backtest.evaluateDirection("CALL", { open: 0, close: NaN }), "INVALID");
+test("invalid entry or expiry prices are not counted as outcomes", () => {
+  assert.equal(backtest.evaluateDirection("CALL", { entryPrice: 0, close: 101 }), "INVALID");
+  assert.equal(backtest.evaluateDirection("CALL", { entryPrice: 100, close: NaN }), "INVALID");
 });
-
