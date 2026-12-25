@@ -436,3 +436,29 @@ async def test_pocket_option_requests_native_history_before_live_tick_warmup(mon
     assert candles[0]["high"] == 1.25
     assert candles[0]["low"] == 1.0
     await provider.close()
+
+@pytest.mark.asyncio
+async def test_pocket_option_rejects_empty_active_catalogue_and_closes(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+
+    class EmptyCatalogueEmit(FakePocketEmit):
+        async def get_assets(self):
+            await self.client.on.handlers["update_assets"]([])
+
+    class EmptyCataloguePocket(FakePocket):
+        def __init__(self):
+            super().__init__()
+            self.emit = EmptyCatalogueEmit(self)
+
+    fake = EmptyCataloguePocket()
+    provider = PocketOptionProvider(
+        client=fake, collector=object(), asset_factory=lambda value: value,
+    )
+    with pytest.raises(ConnectionError, match="empty active asset catalogue"):
+        await provider.connect()
+    assert fake.disconnected is True
+    assert provider.connected is False
+    assert provider.authenticated is False
+
