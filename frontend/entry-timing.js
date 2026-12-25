@@ -11,7 +11,8 @@
     const expiry = Number(expirySeconds);
     const validExpiry = VALID_EXPIRIES.has(expiry) ? expiry : 60;
     const threshold = Number(minimumScore);
-    const safeThreshold = Number.isFinite(threshold) && threshold >= 0 && threshold <= 100 ? threshold : 60;
+    const thresholdValid = Number.isFinite(threshold) && threshold >= 0 && threshold <= 100;
+    const safeThreshold = thresholdValid ? threshold : 60;
     const startDelta = candleStartMs - nowMs;
     if (startDelta > 0) {
       return { phase: "PREPARING", direction: "WAIT", elapsedSeconds: null, remainingSeconds: null,
@@ -33,7 +34,7 @@
     const live = feedStatus === "LIVE";
     const validDirection = direction === "CALL" || direction === "PUT";
     const numericScore = Number(score);
-    const validScore = Number.isFinite(numericScore) && numericScore >= safeThreshold && numericScore <= 100;
+    const validScore = thresholdValid && Number.isFinite(numericScore) && numericScore >= safeThreshold && numericScore <= 100;
     const entryAllowed = live && phase === "ENTRY_WINDOW" && validDirection && validScore;
     const reason = !live ? "Live stream not verified." :
       !validDirection ? "No directional setup is confirmed." :
