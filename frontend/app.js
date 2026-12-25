@@ -676,7 +676,7 @@ function updatePreCandleDisplay(analysis = analyseCandles()) {
 
   const preparing = timing.phase === "PREPARING";
   const countdownSeconds = preparing ? timing.untilStart : timing.remaining;
-  const displayTime = timing.phase === "WAITING_FOR_CANDLE" ? timing.candleStart : timing.candleEnd;
+  const displayTime = timing.phase === "PREPARING" || timing.phase === "WAITING_FOR_CANDLE" ? timing.candleStart : timing.candleEnd;
   if (Number.isFinite(displayTime)) setText("nextCandleTime", formatTime(displayTime));
 
   if (countdownSeconds === null || !Number.isFinite(countdownSeconds)) {
