@@ -1,0 +1,9 @@
+node_modules/
+frontend/dist/
+dist/
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+wrangler.local.json
+.DS_Store
