@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .registry import registry
-from .providers.validation import TIMEFRAME_SECONDS, validate_latest_candle_freshness
+from .providers.validation import TIMEFRAME_SECONDS, validate_candles, validate_latest_candle_freshness
 
 BROKERS = ("quotex", "pocket_option")
 BOOKS = ("regular", "otc")
@@ -152,7 +152,13 @@ async def candles(
         raise HTTPException(status_code=503, detail="Broker session failed and was discarded; retry after reconnect")
     if not items:
         raise HTTPException(status_code=503, detail="Provider returned no validated candles")
+    if len(items) > limit:
+        raise HTTPException(status_code=502, detail="Provider returned more candles than requested")
+    expected_identity = {"broker": broker, "book": book, "symbol": symbol, "timeframe": timeframe}
+    if any(any(item.get(key) != value for key, value in expected_identity.items()) for item in items):
+        raise HTTPException(status_code=502, detail="Provider candle identity does not match the requested instrument")
     try:
+        items = validate_candles(items, timeframe=timeframe)
         validate_latest_candle_freshness(items, timeframe=timeframe)
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
