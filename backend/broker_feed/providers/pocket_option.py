@@ -36,7 +36,6 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         self.connected = False
         self.authenticated = False
         self.demo_confirmed = False
-        self.demo_confirmed = False
         self._auth_event = asyncio.Event()
         self._demo_event = asyncio.Event()
         self._assets_event = asyncio.Event()
@@ -275,3 +274,4 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
                 await self.client.disconnect()
         self.connected = False
         self.authenticated = False
+        self.demo_confirmed = False
