@@ -112,6 +112,9 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
             label = _enum_text(_value(item, "label", symbol))
             if not symbol or asset_id is None:
                 continue
+            # Never expose closed/inactive instruments as selectable market data.
+            if not bool(_value(item, "is_active", False)):
+                continue
             asset_type = _enum_text(_value(item, "type", ""))
             symbol_marks_otc = symbol.lower().endswith("_otc")
             extra_data = _value(item, "extra_data", []) or []
@@ -144,23 +147,22 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         item = next((x for x in self._catalogue if x["symbol"] == symbol), None)
         if item is None:
             raise ValueError("Symbol is not in the live Pocket Option catalogue")
+        if not item.get("active", False):
+            raise ValueError("Pocket Option instrument is inactive")
         period = TIMEFRAME_SECONDS[timeframe]
         asset = self.asset_factory(symbol)
         await self.client.emit.subscribe_to_asset(asset)
-        # Pocket Trader v2 builds candles from authenticated updateStream ticks.
-        # It does not expose a stable, documented historical-candle request API.
-        # Collector history is assembled from the live tick stream; bound the
-        # wait so a quiet/disconnected instrument cannot hang an API request.
-        try:
-            candles = await asyncio.wait_for(
-                self.collector.collect_candles(
-                    asset, timeframe=period, count=min(max(limit, 1), 1000),
-                    use_cache=False,
-                ),
-                timeout=20,
-            )
-        except asyncio.TimeoutError as exc:
-            raise TimeoutError("Pocket Option did not deliver enough live ticks") from exc
+        # Pocket Trader's collector waits for the requested candle count (up to
+        # 30 seconds) and the old gateway cancelled it after 20 seconds. That
+        # made a fresh session fail before it could return any available data.
+        # Read only candles already built from authenticated provider ticks;
+        # never block an HTTP request waiting for an entire history window.
+        storage = getattr(self.collector, "storage", None)
+        if storage is None or not hasattr(storage, "get_built_candles"):
+            raise RuntimeError("Pocket Option candle storage is unavailable")
+        candles = await storage.get_built_candles(
+            asset, timeframe=period, count=min(max(limit, 1), 1000),
+        )
         normalized = []
         for candle in candles or []:
             timestamp = _value(candle, "timestamp")
