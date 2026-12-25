@@ -72,5 +72,5 @@ test("CSV export includes stable headers and safely escapes CSV fields",()=>{
 });
 test("CSV export handles empty and invalid collections",()=>{
  assert.equal(analytics.toCsv([]).split("\r\n").length,1);
- assert.equal(analytics.toCsv(null).split("\\r\\n").length,1);
+ assert.equal(analytics.toCsv(null).split("\r\n").length,1);
 });
