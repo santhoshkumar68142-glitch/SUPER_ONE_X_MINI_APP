@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .registry import registry
-from .providers.validation import TIMEFRAME_SECONDS
+from .providers.validation import TIMEFRAME_SECONDS, validate_latest_candle_freshness
 
 BROKERS = ("quotex", "pocket_option")
 BOOKS = ("regular", "otc")
@@ -152,6 +152,10 @@ async def candles(
         raise HTTPException(status_code=503, detail="Broker session failed and was discarded; retry after reconnect")
     if not items:
         raise HTTPException(status_code=503, detail="Provider returned no validated candles")
+    try:
+        validate_latest_candle_freshness(items, timeframe=timeframe)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {
         "broker": broker, "book": book, "symbol": symbol, "timeframe": timeframe,
         "status": "NOT_VERIFIED", "feed_state": "UNVERIFIED",
