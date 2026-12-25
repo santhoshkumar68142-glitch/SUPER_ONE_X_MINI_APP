@@ -79,3 +79,33 @@ test("strategy lab skips a missing expiry candle instead of settling late",()=>{
   const result=lab.compare(rows,{expirySeconds:120,timeframeSeconds:60});
   for(const row of result.strategies)for(const trade of row.results)assert.equal(trade.exitTime-trade.signalTime,120);
 });
+
+
+test("expiry optimizer chooses on training data and checks the later holdout",()=>{
+  const rows=sample(500,60);
+  const result=lab.optimizeExpiries(rows,{
+    timeframeSeconds:60,minimumTrainingTrades:1,minimumHoldoutTrades:1
+  });
+  assert.ok(["OUT_OF_SAMPLE_CHECKED","INSUFFICIENT_HOLDOUT","INSUFFICIENT_TRAINING"].includes(result.status));
+  assert.ok(result.candidates.length>0);
+  if(result.selected){
+    assert.ok([60,120,180,300,600].includes(result.selected.expirySeconds));
+    assert.ok(result.selected.training.trades>=1);
+    assert.ok(result.selected.holdout.trades>=0);
+    assert.ok(result.selected.holdout.winRate===null||(
+      result.selected.holdout.winRate>=0&&result.selected.holdout.winRate<=100
+    ));
+  }
+});
+
+test("expiry optimizer excludes training warmup signals from holdout",()=>{
+  const rows=sample(500,60);
+  const result=lab.optimizeExpiries(rows,{timeframeSeconds:60,minimumTrainingTrades:1,minimumHoldoutTrades:1});
+  if(result.selected)assert.ok(result.holdoutStartTime>=rows[Math.floor(rows.length*0.7)].time);
+});
+
+test("expiry optimizer rejects incompatible timeframe and invalid options",()=>{
+  assert.equal(lab.optimizeExpiries(sample(200),{timeframeSeconds:7}).status,"NO_COMPATIBLE_EXPIRY");
+  assert.throws(()=>lab.optimizeExpiries(sample(),{holdoutRatio:0.1}),/Holdout ratio/);
+  assert.throws(()=>lab.optimizeExpiries(null),/array/);
+});
