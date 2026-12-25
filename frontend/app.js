@@ -113,7 +113,7 @@ function setConnection(connected, message) {
   if (!connected) {
     setText("signalDirection", "WAIT");
     setText("signalDescription", snapshot ? "REST snapshot only; no live candle stream" : "Live data is not confirmed");
-    setText("signalProbability", "--%");
+    setText("signalProbability", "--/100");
     setText("entryWindow", "WAIT");
     setText("signalReason", snapshot ? "Snapshot data can support historical research, but live entry timing is unavailable." : "Waiting for a fresh verified market connection.");
     const result = $("signalResult");
@@ -768,7 +768,7 @@ function updateSignalAnalysis() {
     description = "Waiting for live data";
   } else if (timing.phase === "MONITORING" || timing.phase === "PREPARING" || timing.phase === "EXPIRED" || timing.phase === "NO_DATA") {
     displayDirection = "WAIT";
-    description = "Waiting for the 35-second checkpoint";
+    description = timing.phase === "EXPIRED" ? "Candle timing expired · waiting for fresh data" : timing.phase === "PREPARING" ? "Waiting for next candle open" : "Waiting for the 35-second checkpoint";
   } else if (analysis.direction === "WAIT") {
     description = "No confirmed directional setup";
   } else if (timing.phase === "CHECKPOINT") {
@@ -804,8 +804,8 @@ function updateSignalAnalysis() {
     displayDirection === "WAIT" ? "--/100" : analysis.score + "/100"
   );
 
-  setText("callProbability", analysis.call + "%");
-  setText("putProbability", analysis.put + "%");
+  setText("callProbability", analysis.call + "/100");
+  setText("putProbability", analysis.put + "/100");
 
   const callBar = $("callProbabilityBar");
   const putBar = $("putProbabilityBar");
