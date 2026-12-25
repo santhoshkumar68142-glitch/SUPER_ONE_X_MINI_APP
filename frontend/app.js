@@ -52,6 +52,8 @@ const state = {
   pendingPaperSignal: null,
   lastSignalCandleTime: null,
   lastMessageTime: null,
+  lastStreamMessageTime: null,
+  streamConnectedAt: null,
   connected: false,
   supportedSymbols: [],
   loading: false,
@@ -107,7 +109,7 @@ function renderProviderHealth() {
     candles: state.candles,
     timeframeMs: getIntervalMilliseconds(),
     feedStatus: state.provider === "coinbase" ? "SNAPSHOT" : (state.feedStatus || "OFFLINE"),
-    lastMessageTime: state.lastMessageTime,
+    lastMessageTime: state.provider === "coinbase" ? state.lastMessageTime : state.lastStreamMessageTime,
     now: Date.now(),
     staleAfterMs: CONFIG.STALE_AFTER_MS
   });
@@ -286,6 +288,8 @@ function handleMarketChange() {
     state.candles = [];
     state.pendingPaperSignal = null;
     state.lastMessageTime = null;
+    state.lastStreamMessageTime = null;
+    state.streamConnectedAt = null;
     renderProviderHealth();
     setConnection(false, "SOURCE UNAVAILABLE");
     setText("engineStatus", "STANDBY");
@@ -385,12 +389,13 @@ function connectSocket() {
   try {
     state.socket = api.createCandleSocket(state.symbol, state.interval, {
       onStatus(status) {
-        if (status === "CONNECTED") setConnection(false, "STREAM CONNECTED · WAITING FOR DATA");
+        if (status === "CONNECTED") { state.streamConnectedAt = Date.now(); setConnection(false, "STREAM CONNECTED · WAITING FOR DATA"); }
         if (status === "ERROR" || status === "DISCONNECTED") setConnection(false, "STREAM RECONNECTING");
       },
       onCandle(candle) {
         if (state.socket !== socketRef) return;
         state.lastMessageTime = Date.now();
+        state.lastStreamMessageTime = state.lastMessageTime;
         setConnection(true, "LIVE STREAM");
         receiveLiveCandle(candle);
       },
@@ -1696,15 +1701,25 @@ function startStaleCheck() {
   if (state.staleTimer) clearInterval(state.staleTimer);
 
   state.staleTimer = setInterval(() => {
-    if (!state.lastMessageTime || !state.connected) return;
-
-    const age = Date.now() - state.lastMessageTime;
-    renderProviderHealth();
-
-    if (age > CONFIG.STALE_AFTER_MS) {
-      setConnection(false, "DATA STALE");
-      setText("signalReason", "Live market updates stopped. Waiting for fresh data.");
+    const now = Date.now();
+    if (state.provider === "binance" && state.feedStatus === "CONNECTING" &&
+        state.streamConnectedAt && now - state.streamConnectedAt > CONFIG.STALE_AFTER_MS) {
+      setConnection(false, "DATA STALE · NO FIRST STREAM UPDATE");
+      setText("signalReason", "The WebSocket opened but no candle update arrived within the freshness window.");
+      return;
     }
+
+    if (state.provider === "binance" && state.lastStreamMessageTime) {
+      const age = now - state.lastStreamMessageTime;
+      renderProviderHealth();
+      if (age > CONFIG.STALE_AFTER_MS && state.feedStatus === "LIVE") {
+        setConnection(false, "DATA STALE");
+        setText("signalReason", "Live market updates stopped. Waiting for fresh data.");
+      }
+      return;
+    }
+
+    renderProviderHealth();
   }, 3000);
 }
 
