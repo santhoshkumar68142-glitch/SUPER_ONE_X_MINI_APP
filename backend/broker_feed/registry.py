@@ -67,6 +67,19 @@ class ProviderRegistry:
             self._states[broker] = "NOT_VERIFIED"
             return provider
 
+    async def invalidate(self, broker: str) -> None:
+        """Discard a failed provider session so the next request reconnects cleanly."""
+        if broker not in self._locks:
+            return
+        async with self._locks[broker]:
+            provider = self._providers.pop(broker, None)
+            if provider is not None:
+                try:
+                    await provider.close()
+                except Exception:
+                    pass
+            self._states[broker] = "DISCONNECTED"
+
     async def close(self) -> None:
         for broker, provider in list(self._providers.items()):
             try:
