@@ -149,9 +149,18 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         await self.client.emit.subscribe_to_asset(asset)
         # Pocket Trader v2 builds candles from authenticated updateStream ticks.
         # It does not expose a stable, documented historical-candle request API.
-        candles = await self.collector.collect_candles(
-            asset, timeframe=period, count=min(max(limit, 1), 1000), use_cache=False,
-        )
+        # Collector history is assembled from the live tick stream; bound the
+        # wait so a quiet/disconnected instrument cannot hang an API request.
+        try:
+            candles = await asyncio.wait_for(
+                self.collector.collect_candles(
+                    asset, timeframe=period, count=min(max(limit, 1), 1000),
+                    use_cache=False,
+                ),
+                timeout=20,
+            )
+        except asyncio.TimeoutError as exc:
+            raise TimeoutError("Pocket Option did not deliver enough live ticks") from exc
         normalized = []
         for candle in candles or []:
             timestamp = _value(candle, "timestamp")
