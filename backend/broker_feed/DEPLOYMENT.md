@@ -23,11 +23,12 @@ Run each container with its own long random `BROKER_FEED_API_KEY` and only its o
 ### Quotex service environment
 
 - `BROKER_FEED_API_KEY`
+- `QX_IS_DEMO=true` — mandatory explicit demo-only guard; missing/false is rejected
 - `QX_EMAIL` — demo-account email
 - `QX_PASSWORD` — demo-account password
 - `QX_SSID` — optional demo session cookie/token
 
-The adapter sets the account mode to `PRACTICE` before connecting. No order, balance, or account-mutation methods are called.
+The adapter requires `QX_IS_DEMO=true` before constructing the client and sets the account mode to `PRACTICE` before connecting. Use credentials created for the DEMO account; the environment flag is an operator guard, not independent proof of account type. No order, balance, or account-mutation methods are called.
 
 ### Pocket Option service environment
 
