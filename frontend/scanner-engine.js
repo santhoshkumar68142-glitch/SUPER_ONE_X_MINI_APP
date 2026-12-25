@@ -176,6 +176,7 @@
         } catch (error) {
           output[index] = {
             symbol: items[index].symbol,
+            timeframe: items[index].timeframe,
             direction: "UNAVAILABLE",
             score: 0,
             suitability: 0,
