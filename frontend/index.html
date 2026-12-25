@@ -192,8 +192,10 @@
   <div class="section-heading"><div><p class="eyebrow">HISTORICAL COMPARISON</p><h3>STRATEGY BENCHMARK</h3></div><span id="strategyStatus">READY</span></div>
   <div class="settings-row"><span>INSTRUMENT</span><strong id="strategyInstrument">Waiting for selection</strong></div>
   <div class="settings-row"><span>DATA SOURCE</span><strong id="strategySource">Binance Spot historical candles</strong></div>
+  <div class="settings-row"><label for="strategyExpiry">Binary expiry</label><select id="strategyExpiry"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
+  <p class="helper-text">Chart timeframe follows the Home chart selection. The selected expiry must be evenly divisible by that timeframe.</p>
   <button type="button" class="primary-button" id="runStrategyButton">COMPARE STRATEGIES</button>
-  <p class="helper-text" id="strategyNote">Comparison uses past completed candles and the next candle's open-to-close direction. This is not a binary broker payout simulation.</p>
+  <p class="helper-text" id="strategyNote">Entry is the next candle open; result is measured at the exact selected binary expiry candle close. This is a historical candle simulation, not a broker payout simulation.</p>
   <div id="strategyResults"><p class="empty-state">Run a comparison to evaluate trend, momentum and breakout rule sets.</p></div>
  </section>
  <section class="panel">
