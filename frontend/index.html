@@ -72,6 +72,16 @@
   <select id="assetSelect"><option value="">Waiting for provider catalogue...</option></select>
   <p class="helper-text" id="assetInfo">Only verified provider instruments will be displayed.</p>
  </section>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">DATA QUALITY MONITOR</p><h3>PROVIDER HEALTH</h3></div><strong id="providerHealthStatus">CHECKING</strong></div>
+  <div class="intel-grid">
+   <div><span>FEED FRESHNESS</span><strong id="providerHealthFreshness">--</strong></div>
+   <div><span>COMPLETED / TOTAL CANDLES</span><strong id="providerHealthCandles">0 / 0</strong></div>
+   <div><span>CANDLE GAPS</span><strong id="providerHealthGaps">--</strong></div>
+  </div>
+  <p class="helper-text" id="providerHealthIssues">Waiting for provider data.</p>
+  <p class="helper-text">HEALTHY applies only to the selected public market-data feed. It does not verify Quotex/Pocket Option quotes or OTC instruments.</p>
+ </section>
 
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">MARKET MONITOR</p><h3>LIVE CANDLE CHART</h3><p class="muted" id="chartAsset">Select an instrument</p></div><div class="chart-price"><strong id="currentPrice">--</strong><span id="priceChange">Awaiting data</span></div></div>
@@ -329,6 +339,7 @@
 })();
 </script>
 <script src="data-providers.js"></script>
+<script src="data-health.js"></script>
 <script src="settings-store.js"></script>
 <script src="alert-engine.js"></script>
 <script src="advanced-pattern-engine.js"></script>
