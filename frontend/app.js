@@ -36,6 +36,8 @@ const INTERVALS = {
 
 const state = {
   market: "crypto",
+  provider: "binance",
+  snapshotTimer: null,
   symbol: CONFIG.DEFAULT_SYMBOL,
   interval: CONFIG.DEFAULT_INTERVAL,
   candles: [],
@@ -94,31 +96,22 @@ function getIntervalMilliseconds() {
 
 function setConnection(connected, message) {
   state.connected = connected;
-
+  const snapshot = String(message).toUpperCase().includes("SNAPSHOT");
   setText("connectionStatus", message);
-  setText("marketStatus", connected ? "LIVE" : "OFFLINE");
-
+  setText("marketStatus", connected ? "LIVE" : snapshot ? "SNAPSHOT" : "OFFLINE");
   const dot = $("connectionDot");
-
   if (dot) {
-    dot.style.background = connected ? "#00e6a0" : "#ff496c";
-    dot.style.boxShadow = connected
-      ? "0 0 12px #00e6a0"
-      : "0 0 12px #ff496c";
+    dot.style.background = connected ? "#00e6a0" : snapshot ? "#ffc857" : "#ff496c";
+    dot.style.boxShadow = connected ? "0 0 12px #00e6a0" : snapshot ? "0 0 12px #ffc857" : "0 0 12px #ff496c";
   }
-
   if (!connected) {
     setText("signalDirection", "WAIT");
-    setText("signalDescription", "Live data is not confirmed");
+    setText("signalDescription", snapshot ? "REST snapshot only; no live candle stream" : "Live data is not confirmed");
     setText("signalProbability", "--%");
     setText("entryWindow", "WAIT");
-    setText("signalReason", "Waiting for a fresh verified market connection.");
-
+    setText("signalReason", snapshot ? "Snapshot data can support historical research, but live entry timing is unavailable." : "Waiting for a fresh verified market connection.");
     const result = $("signalResult");
-    if (result) {
-      result.classList.remove("call", "put");
-      result.classList.add("wait");
-    }
+    if (result) { result.classList.remove("call", "put"); result.classList.add("wait"); }
   }
 }
 
@@ -212,76 +205,37 @@ function hideChartPlaceholder() {
 
 /* VERIFIED MARKET CATALOGUE */
 
-async function loadMarketCatalogue() {
+async async function loadMarketCatalogue() {
   const selector = $("assetSelect");
   if (!selector) return;
-
   selector.innerHTML = '<option value="">Loading instruments...</option>';
-
   try {
-    const result = await fetchJSON(
-      CONFIG.REST_URL + "/api/v3/exchangeInfo?permissions=SPOT"
-    );
-
-    if (!Array.isArray(result.symbols)) {
-      throw new Error("Invalid instrument catalogue.");
-    }
-
-    const available = result.symbols.filter((item) =>
-      item.status === "TRADING" &&
-      item.quoteAsset === "USDT" &&
-      item.isSpotTradingAllowed !== false
-    );
-
-    const preferred = [
-      "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT",
-      "XRPUSDT", "DOGEUSDT", "ADAUSDT", "TRXUSDT",
-      "LINKUSDT", "AVAXUSDT"
-    ];
-
-    available.sort((a, b) => {
-      const ai = preferred.indexOf(a.symbol);
-      const bi = preferred.indexOf(b.symbol);
-
-      if (ai < 0 && bi < 0) return a.symbol.localeCompare(b.symbol);
-      if (ai < 0) return 1;
-      if (bi < 0) return -1;
-      return ai - bi;
-    });
-
-    state.supportedSymbols = available.map((item) => item.symbol);
-
+    const api = window.SUPER_ONE_PROVIDERS;
+    if (!api) throw new Error("Market provider adapters did not load.");
+    const provider = state.provider === "coinbase" ? api.Coinbase : api.Binance;
+    const products = await provider.getProducts();
+    if (!Array.isArray(products) || !products.length) throw new Error("No verified instruments returned by provider.");
+    state.supportedSymbols = products.map(item => item.id);
     selector.innerHTML = "";
-
-    available.forEach((item) => {
+    products.forEach(item => {
       const option = document.createElement("option");
-      option.value = item.symbol;
-      option.textContent = item.symbol;
+      option.value = item.id;
+      option.textContent = item.id + " · " + item.quoteAsset;
       selector.appendChild(option);
     });
-
-    state.symbol = state.supportedSymbols.includes(CONFIG.DEFAULT_SYMBOL)
-      ? CONFIG.DEFAULT_SYMBOL
-      : (state.supportedSymbols[0] || "");
-
+    const preferred = state.provider === "binance" ? "BTCUSDT" : "BTC-USD";
+    state.symbol = state.supportedSymbols.includes(preferred) ? preferred : state.supportedSymbols[0];
     selector.value = state.symbol;
-
     setText("activePairs", state.supportedSymbols.length);
-
-    showNotice(
-      "Binance Spot instruments loaded. Only provider-supported USDT pairs are listed."
-    );
-
+    showNotice(state.provider === "binance"
+      ? "Binance Spot USDT catalogue verified. Live candle stream is available."
+      : "Coinbase Exchange USD/USDT products verified. Candles are REST snapshots; no live candle stream is provided by this app.");
     if (state.symbol) await changeInstrument(state.symbol);
-
   } catch (error) {
     console.error("Catalogue error:", error);
-
-    selector.innerHTML =
-      '<option value="">Market catalogue unavailable</option>';
-
+    selector.innerHTML = '<option value="">Market catalogue unavailable</option>';
     setConnection(false, "DATA UNAVAILABLE");
-    showNotice("Unable to load verified instruments. Check connection.");
+    showNotice(error.message || "Unable to load verified instruments.");
   }
 }
 
@@ -290,30 +244,22 @@ async function loadMarketCatalogue() {
 function handleMarketChange() {
   const selector = $("marketType");
   if (!selector) return;
-
   state.market = selector.value;
-
   if (state.market !== "crypto") {
     stopSocket();
-
+    if (state.snapshotTimer) clearInterval(state.snapshotTimer);
     state.candles = [];
     state.pendingPaperSignal = null;
     state.lastMessageTime = null;
-
     setConnection(false, "SOURCE UNAVAILABLE");
     setText("engineStatus", "STANDBY");
     setText("signalEngineStatus", "STANDBY");
     setText("chartAsset", "No supported instrument");
     setText("currentPrice", "--");
-
-    showNotice(
-      "No verified live feed is configured for this category. Forex, stocks and OTC remain unavailable."
-    );
-
+    showNotice("No verified provider feed is configured for this category. Forex, stocks and OTC remain unavailable.");
     showChartError("No verified data source for this market category.");
     return;
   }
-
   loadMarketCatalogue();
 }
 
@@ -332,66 +278,45 @@ function normalizeKline(row) {
   };
 }
 
-async function loadCandles() {
+async async function loadCandles() {
   if (!state.symbol || state.market !== "crypto") return;
-
   const requestId = ++state.requestNumber;
   state.loading = true;
-
   try {
-    const url =
-      CONFIG.REST_URL +
-      "/api/v3/klines?symbol=" +
-      encodeURIComponent(state.symbol) +
-      "&interval=" +
-      encodeURIComponent(state.interval) +
-      "&limit=" +
-      CONFIG.HISTORY_LIMIT;
-
-    const rows = await fetchJSON(url);
-
+    const providerApi = window.SUPER_ONE_PROVIDERS;
+    if (!providerApi) throw new Error("Provider adapter unavailable.");
+    const provider = state.provider === "coinbase" ? providerApi.Coinbase : providerApi.Binance;
+    const candles = await provider.getCandles(state.symbol, state.interval, CONFIG.HISTORY_LIMIT);
     if (requestId !== state.requestNumber) return;
-
-    if (!Array.isArray(rows) || !rows.length) {
-      throw new Error("No candle data returned.");
-    }
-
-    state.candles = rows.map(normalizeKline);
-
+    if (!Array.isArray(candles) || !candles.length) throw new Error("No candle data returned.");
+    const duration = getIntervalMilliseconds();
+    state.candles = candles.map(item => ({
+      time: item.time,
+      open: item.open, high: item.high, low: item.low, close: item.close, volume: item.volume,
+      closeTime: item.timestamp + duration - 1,
+      closed: item.timestamp + duration <= Date.now()
+    }));
     if (state.candleSeries) {
-      state.candleSeries.setData(
-        state.candles.map((candle) => ({
-          time: candle.time,
-          open: candle.open,
-          high: candle.high,
-          low: candle.low,
-          close: candle.close
-        }))
-      );
-
+      state.candleSeries.setData(state.candles.map(c => ({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
       state.chart.timeScale().fitContent();
     }
-
     hideChartPlaceholder();
-
     state.lastMessageTime = Date.now();
-
     updateLatestCandle();
     updateSignalAnalysis();
-
-    setConnection(false, "HISTORICAL SNAPSHOT");
+    if (state.provider === "binance") {
+      setConnection(false, "REST SNAPSHOT · STREAM STARTING");
+    } else {
+      setConnection(false, "COINBASE REST SNAPSHOT");
+    }
     setText("engineStatus", "ANALYZING");
-    setText("signalEngineStatus", "RULE-BASED");
-
+    setText("signalEngineStatus", state.provider === "binance" ? "RULE-BASED" : "SNAPSHOT ONLY");
   } catch (error) {
     if (requestId !== state.requestNumber) return;
-
     console.error("Candle loading error:", error);
-
     setConnection(false, "DATA ERROR");
     showChartError("Market candles unavailable. No simulated data displayed.");
     showNotice(error.message);
-
   } finally {
     if (requestId === state.requestNumber) state.loading = false;
   }
@@ -417,75 +342,33 @@ function stopSocket() {
 
 function connectSocket() {
   stopSocket();
-
-  if (!state.symbol || state.market !== "crypto") return;
-
-  const stream =
-    state.symbol.toLowerCase() + "@kline_" + state.interval;
-
-  let socket;
-
+  if (state.provider !== "binance" || !state.symbol || state.market !== "crypto") return;
+  const api = window.SUPER_ONE_PROVIDERS?.Binance;
+  if (!api) { setConnection(false, "PROVIDER UNAVAILABLE"); return; }
   try {
-    socket = new WebSocket(CONFIG.WS_URL + stream);
+    state.socket = api.createCandleSocket(state.symbol, state.interval, {
+      onStatus(status) {
+        if (status === "CONNECTED") setConnection(false, "STREAM CONNECTED · WAITING FOR DATA");
+        if (status === "ERROR" || status === "DISCONNECTED") setConnection(false, "STREAM RECONNECTING");
+      },
+      onCandle(candle) {
+        if (state.socket !== socketRef) return;
+        state.lastMessageTime = Date.now();
+        setConnection(true, "LIVE STREAM");
+        receiveLiveCandle(candle);
+      },
+      onError(error) { console.error("Binance stream error:", error); }
+    });
+    const socketRef = state.socket;
+    socketRef.addEventListener("close", () => {
+      if (state.socket !== socketRef) return;
+      setConnection(false, "RECONNECTING");
+      state.reconnectTimer = setTimeout(connectSocket, CONFIG.RECONNECT_DELAY_MS);
+    });
   } catch (error) {
     console.error("WebSocket creation failed:", error);
     setConnection(false, "STREAM ERROR");
-    return;
   }
-
-  state.socket = socket;
-
-  socket.onopen = () => {
-    if (state.socket !== socket) return;
-
-    state.lastMessageTime = null;
-    setConnection(false, "STREAM CONNECTED · WAITING FOR DATA");
-  };
-
-  socket.onmessage = (event) => {
-    if (state.socket !== socket) return;
-
-    try {
-      const message = JSON.parse(event.data);
-      if (!message.k) return;
-
-      const k = message.k;
-
-      const candle = {
-        time: Math.floor(Number(k.t) / 1000),
-        open: Number(k.o),
-        high: Number(k.h),
-        low: Number(k.l),
-        close: Number(k.c),
-        volume: Number(k.v),
-        closeTime: Number(k.T),
-        closed: Boolean(k.x)
-      };
-
-      state.lastMessageTime = Date.now();
-      setConnection(true, "LIVE STREAM");
-      receiveLiveCandle(candle);
-
-    } catch (error) {
-      console.error("WebSocket message error:", error);
-    }
-  };
-
-  socket.onerror = () => {
-    if (state.socket === socket) {
-      setConnection(false, "STREAM ERROR");
-    }
-  };
-
-  socket.onclose = () => {
-    if (state.socket !== socket) return;
-
-    setConnection(false, "RECONNECTING");
-
-    state.reconnectTimer = setTimeout(() => {
-      connectSocket();
-    }, CONFIG.RECONNECT_DELAY_MS);
-  };
 }
 
 function receiveLiveCandle(candle) {
@@ -1154,70 +1037,31 @@ function renderScannerResults(result) {
   );
 }
 
-async function runMarketScan() {
-  const button = $("scanNowButton");
-  const timeframeSelector = $("scannerTimeframe");
-
-  if (state.scannerBusy) return;
-
-  if (
-    state.market !== "crypto" ||
-    !Array.isArray(state.supportedSymbols) ||
-    !state.supportedSymbols.length
-  ) {
+async async function runMarketScan() {
+  if (state.provider !== "binance") {
     setText("scannerStatus", "SOURCE UNAVAILABLE");
-    setText(
-      "scannerMeta",
-      "Multi-pair scanning is available only for verified Binance Spot crypto instruments."
-    );
+    setText("scannerMeta", "The current scanner is Binance Spot-only. Coinbase catalogue and chart snapshots are available, but Coinbase pair scanning is not yet implemented.");
     return;
   }
-
-  if (!window.SUPER_ONE_SCANNER) {
-    setText("scannerStatus", "ENGINE ERROR");
-    setText("scannerMeta", "Scanner engine did not load. Check the application build.");
-    return;
-  }
-
-  const requestId = ++state.scannerRequestNumber;
-  state.scannerBusy = true;
-
-  if (button) {
-    button.disabled = true;
-    button.textContent = "SCANNING...";
-  }
-  setText("scannerStatus", "SCANNING");
-  setText("scannerMeta", "Checking high-volume supported pairs using completed candles...");
-
-  try {
-    const result = await window.SUPER_ONE_SCANNER.scan({
-      supportedSymbols: state.supportedSymbols,
-      timeframe: timeframeSelector?.value || "1m",
-      limit: 12
-    });
-
-    if (requestId !== state.scannerRequestNumber) return;
-    renderScannerResults(result);
-
-  } catch (error) {
-    if (requestId !== state.scannerRequestNumber) return;
-    console.error("Multi-pair scanner error:", error);
-    setText("scannerStatus", "SCAN ERROR");
-    setText("scannerMeta", error.message || "Market scan failed. No substitute data was generated.");
-    const container = $("scannerList");
-    if (container) {
-      container.innerHTML = '<p class="empty-state">Scanner data unavailable. Retry after the provider responds.</p>';
+  const original = window.SUPER_ONE_SCANNER;
+  if (!original) return;
+  return original && (async () => {
+    const button = $("scanNowButton");
+    if (state.scannerBusy) return;
+    state.scannerBusy = true;
+    if (button) { button.disabled = true; button.textContent = "SCANNING..."; }
+    setText("scannerStatus", "SCANNING");
+    try {
+      const result = await original.scan({supportedSymbols:state.supportedSymbols,timeframe:$("scannerTimeframe")?.value||"1m",limit:12});
+      renderScannerResults(result);
+    } catch(error) {
+      setText("scannerStatus","SCAN ERROR");
+      setText("scannerMeta",error.message||"Scanner unavailable.");
+    } finally {
+      state.scannerBusy=false;
+      if(button){button.disabled=false;button.textContent="SCAN TOP SUPPORTED PAIRS";}
     }
-
-  } finally {
-    if (requestId === state.scannerRequestNumber) {
-      state.scannerBusy = false;
-      if (button) {
-        button.disabled = false;
-        button.textContent = "SCAN TOP SUPPORTED PAIRS";
-      }
-    }
-  }
+  })();
 }
 
 function startScannerAutoRefresh() {
@@ -1283,51 +1127,25 @@ function renderMultiTimeframeResults(result) {
   );
 }
 
-async function runMultiTimeframeScan() {
+async async function runMultiTimeframeScan() {
   const button = $("mtfScanButton");
-
-  if (state.mtfBusy) return;
-
-  if (
-    state.market !== "crypto" ||
-    !state.supportedSymbols.length ||
-    !window.SUPER_ONE_SCANNER
-  ) {
+  if (state.provider !== "binance") {
     setText("mtfStatus", "SOURCE UNAVAILABLE");
-    setText("mtfMeta", "Verified Binance Spot instruments and scanner engine are required.");
+    setText("mtfMeta", "Multi-timeframe scanner currently uses Binance Spot REST candles only.");
     return;
   }
-
-  state.mtfBusy = true;
-  if (button) {
-    button.disabled = true;
-    button.textContent = "ANALYSING TIMEFRAMES...";
-  }
-  setText("mtfStatus", "ANALYSING");
-
+  if (state.mtfBusy || !state.supportedSymbols.length || !window.SUPER_ONE_SCANNER) return;
+  state.mtfBusy=true;
+  if(button){button.disabled=true;button.textContent="ANALYSING TIMEFRAMES...";}
+  setText("mtfStatus","ANALYSING");
   try {
-    const result = await window.SUPER_ONE_SCANNER.scanMultiTimeframe({
-      supportedSymbols: state.supportedSymbols,
-      limit: 6,
-      timeframes: ["1m", "5m", "15m", "1h", "4h", "1d"]
-    });
+    const result=await window.SUPER_ONE_SCANNER.scanMultiTimeframe({supportedSymbols:state.supportedSymbols,limit:6,timeframes:["1m","5m","15m","1h","4h","1d"]});
     renderMultiTimeframeResults(result);
-
-  } catch (error) {
-    console.error("Multi-timeframe analysis error:", error);
-    setText("mtfStatus", "ANALYSIS ERROR");
-    setText("mtfMeta", error.message || "Multi-timeframe data unavailable.");
-    const container = $("mtfList");
-    if (container) {
-      container.innerHTML = '<p class="empty-state">No multi-timeframe results. Retry when provider data is available.</p>';
-    }
-
+  } catch(error) {
+    setText("mtfStatus","ANALYSIS ERROR");setText("mtfMeta",error.message||"Multi-timeframe data unavailable.");
   } finally {
-    state.mtfBusy = false;
-    if (button) {
-      button.disabled = false;
-      button.textContent = "RUN MULTI-TIMEFRAME ANALYSIS";
-    }
+    state.mtfBusy=false;
+    if(button){button.disabled=false;button.textContent="RUN MULTI-TIMEFRAME ANALYSIS";}
   }
 }
 
@@ -1387,82 +1205,50 @@ function renderBacktestResults(result) {
   });
 }
 
-async function runHistoricalBacktest() {
-  const button = $("runBacktestButton");
-  const timeframe = $("backtestTimeframe")?.value || "1m";
-
-  if (state.backtestBusy) return;
-
-  if (state.market !== "crypto" || !state.symbol) {
-    setText("backtestStatus", "SOURCE UNAVAILABLE");
-    setText("backtestNote", "Select a verified Binance Spot crypto instrument first.");
+async async function runHistoricalBacktest() {
+  const button=$("runBacktestButton");
+  const timeframe=$("backtestTimeframe")?.value||"1m";
+  if(state.backtestBusy)return;
+  if(state.provider!=="binance"||state.market!=="crypto"||!state.symbol){
+    setText("backtestStatus","SOURCE UNAVAILABLE");
+    setText("backtestNote","Backtesting currently uses Binance Spot historical candles only.");
     return;
   }
-
-  if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_SCANNER) {
-    setText("backtestStatus", "ENGINE ERROR");
-    setText("backtestNote", "Backtest or signal analysis engine did not load.");
-    return;
+  if(!window.SUPER_ONE_BACKTEST||!window.SUPER_ONE_SCANNER){
+    setText("backtestStatus","ENGINE ERROR");setText("backtestNote","Backtest or analysis engine did not load.");return;
   }
-
-  state.backtestBusy = true;
-  if (button) {
-    button.disabled = true;
-    button.textContent = "TESTING HISTORICAL CANDLES...";
-  }
-  setText("backtestStatus", "RUNNING");
-  setText("backtestAsset", "Instrument: " + state.symbol + " · Timeframe: " + timeframe.toUpperCase());
-
-  try {
-    const url = CONFIG.REST_URL +
-      "/api/v3/klines?symbol=" + encodeURIComponent(state.symbol) +
-      "&interval=" + encodeURIComponent(timeframe) +
-      "&limit=500";
-    const rows = await fetchJSON(url);
-
-    if (!Array.isArray(rows)) {
-      throw new Error("Invalid historical candle response.");
-    }
-
-    const candles = rows.map(normalizeKline);
-    const result = window.SUPER_ONE_BACKTEST.run(candles);
+  state.backtestBusy=true;
+  if(button){button.disabled=true;button.textContent="TESTING HISTORICAL CANDLES...";}
+  setText("backtestStatus","RUNNING");
+  setText("backtestAsset","Instrument: "+state.symbol+" · Timeframe: "+timeframe.toUpperCase());
+  try{
+    const candles=await window.SUPER_ONE_PROVIDERS.Binance.getCandles(state.symbol,timeframe,500);
+    const normalized=candles.map(c=>({...c,closeTime:c.timestamp+INTERVALS[timeframe].milliseconds-1,closed:c.timestamp+INTERVALS[timeframe].milliseconds<=Date.now()}));
+    const result=window.SUPER_ONE_BACKTEST.run(normalized);
     renderBacktestResults(result);
-
-  } catch (error) {
-    console.error("Historical backtest error:", error);
-    setText("backtestStatus", "BACKTEST ERROR");
-    setText("backtestNote", error.message || "Historical data unavailable.");
-    const container = $("backtestRecentTrades");
-    if (container) {
-      container.innerHTML = '<p class="empty-state">Backtest could not complete. No results were fabricated.</p>';
-    }
-
-  } finally {
-    state.backtestBusy = false;
-    if (button) {
-      button.disabled = false;
-      button.textContent = "RUN HISTORICAL BACKTEST";
-    }
+  }catch(error){
+    setText("backtestStatus","BACKTEST ERROR");setText("backtestNote",error.message||"Historical data unavailable.");
+  }finally{
+    state.backtestBusy=false;
+    if(button){button.disabled=false;button.textContent="RUN HISTORICAL BACKTEST";}
   }
 }
 
 /* INSTRUMENT AND TIMEFRAME */
 
-async function changeInstrument(symbol) {
+async async function changeInstrument(symbol) {
   if (!symbol || !state.supportedSymbols.includes(symbol)) {
-    showNotice("Select an instrument from the verified catalogue.");
+    showNotice("Select an instrument from the verified provider catalogue.");
     return;
   }
-
   state.symbol = symbol;
   setText("backtestAsset", "Selected instrument: " + symbol);
   state.candles = [];
   state.pendingPaperSignal = null;
   state.lastSignalCandleTime = null;
   state.lastMessageTime = null;
-
   stopSocket();
-
+  if (state.snapshotTimer) { clearInterval(state.snapshotTimer); state.snapshotTimer = null; }
   setText("chartAsset", symbol + " · " + state.interval);
   setText("currentPrice", "--");
   setText("signalDirection", "WAIT");
@@ -1470,18 +1256,19 @@ async function changeInstrument(symbol) {
   setText("callProbability", "50%");
   setText("putProbability", "50%");
   setText("entryWindow", "WAIT");
-
-  setText("candleOpen", "--");
-  setText("candleHigh", "--");
-  setText("candleLow", "--");
-  setText("candleClose", "--");
-
+  setText("candleOpen", "--"); setText("candleHigh", "--"); setText("candleLow", "--"); setText("candleClose", "--");
   setConnection(false, "LOADING DATA");
-
   await loadCandles();
-
-  if (state.candles.length && state.market === "crypto") {
+  if (!state.candles.length || state.market !== "crypto") return;
+  if (state.provider === "binance") {
     connectSocket();
+  } else {
+    setConnection(false, "COINBASE REST SNAPSHOT");
+    state.snapshotTimer = setInterval(async () => {
+      if (state.provider !== "coinbase" || state.symbol !== symbol) return;
+      await loadCandles();
+      setConnection(false, "COINBASE REST SNAPSHOT");
+    }, 30000);
   }
 }
 
@@ -1535,33 +1322,19 @@ function startStaleCheck() {
 /* USER INTERACTIONS */
 
 function setupEventListeners() {
-  const marketSelector = $("marketType");
-  const assetSelector = $("assetSelect");
-
-  if (marketSelector) {
-    marketSelector.addEventListener("change", handleMarketChange);
-  }
-
-  if (assetSelector) {
-    assetSelector.addEventListener("change", () => {
-      changeInstrument(assetSelector.value);
-    });
-  }
-
-  document.querySelectorAll(".timeframe").forEach((button) => {
-    button.addEventListener("click", () => {
-      changeTimeframe(button.dataset.timeframe);
-    });
+  const providerSelector=$("providerSelect");
+  const marketSelector=$("marketType");
+  const assetSelector=$("assetSelect");
+  if(providerSelector) providerSelector.addEventListener("change",()=>{
+    state.provider=providerSelector.value==="coinbase"?"coinbase":"binance";
+    if(state.market==="crypto") loadMarketCatalogue();
   });
-
-  const scanButton = $("scanNowButton");
-  if (scanButton) scanButton.addEventListener("click", runMarketScan);
-
-  const mtfButton = $("mtfScanButton");
-  if (mtfButton) mtfButton.addEventListener("click", runMultiTimeframeScan);
-
-  const backtestButton = $("runBacktestButton");
-  if (backtestButton) backtestButton.addEventListener("click", runHistoricalBacktest);
+  if(marketSelector) marketSelector.addEventListener("change",handleMarketChange);
+  if(assetSelector) assetSelector.addEventListener("change",()=>changeInstrument(assetSelector.value));
+  document.querySelectorAll(".timeframe").forEach(button=>button.addEventListener("click",()=>changeTimeframe(button.dataset.timeframe)));
+  const scanButton=$("scanNowButton");if(scanButton)scanButton.addEventListener("click",runMarketScan);
+  const mtfButton=$("mtfScanButton");if(mtfButton)mtfButton.addEventListener("click",runMultiTimeframeScan);
+  const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
 }
 
 /* START */
@@ -1574,7 +1347,7 @@ async function startApplication() {
   startStaleCheck();
 
   setText("alertStatus", "BOT NOT CONNECTED");
-  showNotice("Connecting to Binance public market data...");
+  showNotice("Connecting to verified public market data...");
 
   await loadMarketCatalogue();
   await runMarketScan();
