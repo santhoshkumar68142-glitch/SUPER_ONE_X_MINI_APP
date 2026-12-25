@@ -4,7 +4,7 @@
 /*
  * SUPER ONE X
  * Binary market research signals.
- * Initial verified feed: Binance public Spot crypto data.
+ * Broker DEMO data only; no signal feed is verified until terminal comparison.
  * No broker execution. No guaranteed accuracy or profit.
  */
 
@@ -39,8 +39,8 @@ const INTERVALS = {
 };
 
 const state = {
-  market: "crypto",
-  provider: "binance",
+  market: "binary",
+  provider: "quotex",
   snapshotTimer: null,
   brokerPollTimer: null,
   symbol: CONFIG.DEFAULT_SYMBOL,
@@ -2218,13 +2218,12 @@ async function loadBrokerCandlePreview() {
   setText("brokerCandlePreview", "Requesting broker-native candles. These remain unverified and are excluded from signals.");
   try {
     const result = await window.SUPER_ONE_BROKER_FEED.candles(broker, book, symbol, timeframe, 30);
-    const candles = Array.isArray(result.candles) ? result.candles : [];
+    const candles = window.SUPER_ONE_BROKER_MARKET?.normalize(result, { broker, book, symbol, timeframe });
     setText("brokerFeedStatus", "NOT VERIFIED");
-    if (!candles.length) { setText("brokerCandlePreview", result.message || "No validated broker candles returned."); return; }
+    if (!Array.isArray(candles) || !candles.length) { setText("brokerCandlePreview", result.message || "No validated broker candles returned."); return; }
     const latest = candles[candles.length - 1];
-    const stamp = Number(latest.timestamp);
-    const time = Number.isFinite(stamp) ? new Date(stamp).toLocaleString("en-IN") : "unknown time";
-    setText("brokerCandlePreview", candles.length + " provider candles · " + symbol + " · " + timeframe.toUpperCase() + " · latest O " + latest.open + " / H " + latest.high + " / L " + latest.low + " / C " + latest.close + " · " + time + " · STATUS NOT VERIFIED. This preview is not connected to the signal engine.");
+    const time = new Date(latest.timestamp).toLocaleString("en-IN");
+    setText("brokerCandlePreview", candles.length + " validated provider candles · " + symbol + " · " + timeframe.toUpperCase() + " · latest O " + latest.open + " / H " + latest.high + " / L " + latest.low + " / C " + latest.close + " · " + time + " · STATUS NOT VERIFIED. This preview is not connected to the signal engine.");
   } catch (error) {
     setText("brokerFeedStatus", error.status === 401 ? "AUTH REQUIRED" : error.status === 503 ? "NOT CONFIGURED" : "UNAVAILABLE");
     setText("brokerCandlePreview", error.message || "Broker candles unavailable.");
@@ -2301,7 +2300,7 @@ function setupEventListeners() {
   const marketSelector=$("marketType");
   const assetSelector=$("assetSelect");
   if(providerSelector) providerSelector.addEventListener("change",()=>{
-    state.provider=["quotex","pocket_option"].includes(providerSelector.value)?providerSelector.value:providerSelector.value==="coinbase"?"coinbase":"binance";
+    state.provider=["quotex","pocket_option"].includes(providerSelector.value)?providerSelector.value:"quotex";
     const brokerMode=isBrokerProvider();
     state.market=brokerMode?"binary":"crypto";
     if(marketSelector)marketSelector.value=state.market;
@@ -2372,8 +2371,8 @@ function setupEventListeners() {
     showNotice("Device is offline. Market data will retry when network access returns.");
   });
   window.addEventListener("online", () => {
-    if (state.market !== "crypto") return;
-    showNotice("Network restored. Refreshing verified market data...");
+    if (!isBrokerProvider()) return;
+    showNotice("Network restored. Reconnecting to the selected DEMO broker feed...");
     if (!state.supportedSymbols.length) loadMarketCatalogue();
     else changeInstrument(state.symbol);
   });
