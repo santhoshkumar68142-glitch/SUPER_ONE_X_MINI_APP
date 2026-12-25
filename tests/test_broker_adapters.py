@@ -542,3 +542,23 @@ def test_registry_requires_explicit_quotex_demo_flag(monkeypatch):
 
     monkeypatch.setenv("QX_IS_DEMO", "true")
     assert ProviderRegistry.configured("quotex") is True
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_requires_explicit_demo_flag_before_connect(monkeypatch):
+    monkeypatch.delenv("PO_IS_DEMO", raising=False)
+    fake = FakePocket()
+    provider = PocketOptionProvider(client=fake, collector=object(), asset_factory=lambda x: x)
+    with pytest.raises(RuntimeError, match="live-account mode is disabled"):
+        await provider.connect()
+    assert fake.disconnected is False
+
+
+def test_registry_requires_explicit_pocket_option_demo_flag(monkeypatch):
+    from backend.broker_feed.registry import ProviderRegistry
+    monkeypatch.setenv("PO_SESSION", "session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.delenv("PO_IS_DEMO", raising=False)
+    assert ProviderRegistry.configured("pocket_option") is False
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    assert ProviderRegistry.configured("pocket_option") is True
