@@ -25,3 +25,16 @@ test("checkpoint waits for candle open and expiry is whitelisted",()=>{
  const r=evaluate({candleStartMs:0,nowMs:30000,durationMs:60000,expirySeconds:999,feedStatus:"LIVE",direction:"PUT",score:80});
  assert.equal(r.phase,"CHECKPOINT");assert.equal(r.entryAllowed,false);assert.equal(r.expirySeconds,60);
 });
+
+test("preparing state exposes a positive countdown and never authorizes entry",()=>{
+ const r=evaluate({candleStartMs:11000,nowMs:1000,durationMs:60000,feedStatus:"LIVE",direction:"CALL",score:95});
+ assert.equal(r.phase,"PREPARING");assert.equal(r.untilStartSeconds,10);assert.equal(r.remainingSeconds,null);assert.equal(r.entryAllowed,false);
+});
+test("invalid minimum score cannot accidentally authorize an entry",()=>{
+ const r=evaluate({candleStartMs:1000,nowMs:2000,durationMs:60000,feedStatus:"LIVE",direction:"CALL",score:95,minimumScore:NaN});
+ assert.equal(r.entryAllowed,false);
+});
+test("scores above the supported 0-to-100 range are rejected",()=>{
+ const r=evaluate({candleStartMs:1000,nowMs:2000,durationMs:60000,feedStatus:"LIVE",direction:"CALL",score:101});
+ assert.equal(r.entryAllowed,false);
+});
