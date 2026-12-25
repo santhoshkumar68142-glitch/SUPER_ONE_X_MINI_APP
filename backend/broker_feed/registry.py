@@ -28,7 +28,7 @@ class ProviderRegistry:
                 and os.getenv("QX_PASSWORD", "").strip()
             )
         if broker == "pocket_option":
-            demo_only = os.getenv("PO_IS_DEMO", "true").strip().lower() in {"1", "true", "yes", "on"}
+            demo_only = os.getenv("PO_IS_DEMO", "").strip().lower() in {"1", "true", "yes", "on"}
             region = os.getenv("PO_REGION", "wss://demo-api-eu.po.market").strip().lower()
             return bool(
                 demo_only
