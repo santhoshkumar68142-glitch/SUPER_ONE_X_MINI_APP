@@ -1990,6 +1990,59 @@ function startStaleCheck() {
   }, 3000);
 }
 
+/* READ-ONLY BROKER CATALOGUE */
+async function loadBrokerCatalogue() {
+  const broker = $("brokerProviderSelect")?.value || "quotex";
+  const book = $("brokerBookSelect")?.value || "regular";
+  const list = $("brokerInstrumentList");
+  const client = window.SUPER_ONE_BROKER_FEED;
+  setText("brokerFeedStatus", "CHECKING");
+  setText("brokerFeedMessage", "Requesting provider-returned catalogue. Broker status remains NOT VERIFIED.");
+  if (list) list.replaceChildren();
+  if (!client) { setText("brokerFeedStatus", "CLIENT UNAVAILABLE"); return; }
+  const button = $("loadBrokerCatalogueButton");
+  if (button) { button.disabled = true; button.textContent = "LOADING CATALOGUE..."; }
+  try {
+    const result = await client.catalogue(broker, book);
+    const instruments = Array.isArray(result.instruments) ? result.instruments : [];
+    setText("brokerFeedStatus", "NOT VERIFIED");
+    setText("brokerInstrumentCount", String(instruments.length));
+    setText("brokerFeedMessage", result.message || "Provider catalogue received; terminal comparison is still required.");
+    if (!list) return;
+    if (!instruments.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "No provider-returned " + book.toUpperCase() + " instruments. No symbols have been fabricated.";
+      list.appendChild(empty);
+      return;
+    }
+    instruments.forEach(item => {
+      const symbol = String(item.symbol || "");
+      if (!symbol || symbol.length > 64) return;
+      const row = document.createElement("div");
+      row.className = "settings-row";
+      const name = document.createElement("strong");
+      name.textContent = symbol;
+      const meta = document.createElement("span");
+      meta.textContent = "PROVIDER RETURNED · NOT VERIFIED";
+      row.append(name, meta);
+      list.appendChild(row);
+    });
+  } catch (error) {
+    setText("brokerFeedStatus", error.status === 401 ? "AUTH REQUIRED" : error.status === 503 ? "NOT CONFIGURED" : "UNAVAILABLE");
+    setText("brokerFeedMessage", error.message || "Broker catalogue unavailable.");
+    setText("brokerInstrumentCount", "0");
+    if (list) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = error.message || "Broker catalogue unavailable.";
+      list.appendChild(empty);
+    }
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "LOAD PROVIDER CATALOGUE"; }
+  }
+}
+
 /* USER INTERACTIONS */
 
 function loadTelegramWorkerSetting() {
@@ -2029,6 +2082,20 @@ function saveTelegramWorkerSetting() {
 }
 
 function setupEventListeners() {
+  const brokerLoadButton=$("loadBrokerCatalogueButton");
+  brokerLoadButton?.addEventListener("click", loadBrokerCatalogue);
+  $("brokerProviderSelect")?.addEventListener("change", () => {
+    setText("brokerFeedStatus", "NOT VERIFIED");
+    setText("brokerInstrumentCount", "0");
+    setText("brokerFeedMessage", "Load the selected broker's own provider catalogue. Regular and OTC are queried separately.");
+    $("brokerInstrumentList")?.replaceChildren();
+  });
+  $("brokerBookSelect")?.addEventListener("change", () => {
+    setText("brokerFeedStatus", "NOT VERIFIED");
+    setText("brokerInstrumentCount", "0");
+    setText("brokerFeedMessage", "Load the selected broker's own provider catalogue. No cross-market symbols are reused.");
+    $("brokerInstrumentList")?.replaceChildren();
+  });
   const providerSelector=$("providerSelect");
   const marketSelector=$("marketType");
   const assetSelector=$("assetSelect");
