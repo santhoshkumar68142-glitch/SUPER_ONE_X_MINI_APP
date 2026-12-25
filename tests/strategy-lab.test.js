@@ -7,7 +7,10 @@ vm.runInNewContext(fs.readFileSync("frontend/strategy-lab.js","utf8"),context);
 const lab=context.window.SUPER_ONE_STRATEGY_LAB;
 function sample(count=160){
  const rows=[];let close=100;
- for(let i=0;i<count;i++){const open=close;close+=i%37<19?0.8:-0.65;rows.push({time:i,open,high:Math.max(open,close)+.2,low:Math.min(open,close)-.2,close,volume:100+(i%11)*8,closeTime:Date.now()-100000+(i*1000)});}
+ for(let i=0;i<count;i++){
+  const open=close;close+=i%37<19?0.8:-0.65;
+  rows.push({time:i,open,high:Math.max(open,close)+.2,low:Math.min(open,close)-.2,close,volume:100+(i%11)*8,closeTime:Date.now()-1000000+(i*1000)});
+ }
  return rows;
 }
 test("strategy lab compares three strategies on historical candles",()=>{
