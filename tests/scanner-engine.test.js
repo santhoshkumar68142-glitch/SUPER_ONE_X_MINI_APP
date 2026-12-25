@@ -89,3 +89,6 @@ test("mixed multi-timeframe readings remain WAIT", () => {
   assert.equal(result.suitability, 0);
 });
 
+
+test("selected-pair MTF rejects unsupported intervals before any network request",async()=>{await assert.rejects(scanner.analyseSymbolMultiTimeframe("BTCUSDT",["2m"]),/Unsupported timeframe/);});
+test("selected-pair MTF rejects invalid symbols",async()=>{await assert.rejects(scanner.analyseSymbolMultiTimeframe("BTC/USDT",["1m"]),/Invalid Binance Spot symbol/);});
