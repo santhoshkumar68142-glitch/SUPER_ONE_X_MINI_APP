@@ -20,6 +20,11 @@ def _value(item: Any, key: str, default: Any = None) -> Any:
     return getattr(item, key, default)
 
 
+def _enum_text(value: Any) -> str:
+    """Use enum wire values, not Python's display form (for example Asset.EURUSD)."""
+    return str(getattr(value, "value", value)).strip()
+
+
 class PocketOptionProvider(ReadOnlyBrokerProvider):
     broker = "pocket_option"
 
@@ -102,12 +107,12 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
     def _normalize_assets(self, items: Any) -> list[dict[str, Any]]:
         rows = []
         for item in items or []:
-            symbol = str(_value(item, "asset", _value(item, "symbol", "")))
+            symbol = _enum_text(_value(item, "asset", _value(item, "symbol", "")))
             asset_id = _value(item, "id")
-            label = str(_value(item, "label", symbol))
+            label = _enum_text(_value(item, "label", symbol))
             if not symbol or asset_id is None:
                 continue
-            asset_type = str(_value(item, "type", ""))
+            asset_type = _enum_text(_value(item, "type", ""))
             symbol_marks_otc = symbol.lower().endswith("_otc")
             extra_data = _value(item, "extra_data", []) or []
             metadata_text = f"{label} {asset_type} {extra_data}".lower()
