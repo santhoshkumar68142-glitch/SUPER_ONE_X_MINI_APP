@@ -64,7 +64,8 @@ export default {
    if(result&&result.ok===false)return json({ok:false,error:"Telegram rejected the message"},502,cors);
    return json({ok:true,sent:true},200,cors);
   }
-  if (env.ASSETS && typeof env.ASSETS.fetch === "function") return env.ASSETS.fetch(request);\n  return json({ok:false,error:"Not found"},404,cors);
+  if (env.ASSETS && typeof env.ASSETS.fetch === "function") return env.ASSETS.fetch(request);
+  return json({ok:false,error:"Not found"},404,cors);
  }
 };
 export { verifyTelegramInitData };
