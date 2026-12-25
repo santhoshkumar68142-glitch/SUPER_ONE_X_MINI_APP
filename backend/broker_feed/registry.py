@@ -14,13 +14,24 @@ class ProviderRegistry:
         self._providers: dict[str, Any] = {}
         self._locks = {name: asyncio.Lock() for name in ("quotex", "pocket_option")}
         self._states = {name: "NOT_VERIFIED" for name in ("quotex", "pocket_option")}
+        self.enabled_provider = os.getenv("BROKER_PROVIDER", "all").strip().lower() or "all"
+        if self.enabled_provider not in {"all", "quotex", "pocket_option"}:
+            raise RuntimeError("BROKER_PROVIDER must be all, quotex, or pocket_option")
 
     @staticmethod
     def configured(broker: str) -> bool:
         if broker == "quotex":
             return bool(os.getenv("QX_EMAIL", "").strip() and os.getenv("QX_PASSWORD", "").strip())
         if broker == "pocket_option":
-            return bool(os.getenv("PO_SESSION", "").strip() and os.getenv("PO_UID", "").strip())
+            demo_only = os.getenv("PO_IS_DEMO", "true").strip().lower() in {"1", "true", "yes", "on"}
+            region = os.getenv("PO_REGION", "wss://demo-api-eu.po.market").strip().lower()
+            return bool(
+                demo_only
+                and region.startswith("wss://demo-api-")
+                and region.endswith(".po.market")
+                and os.getenv("PO_SESSION", "").strip()
+                and os.getenv("PO_UID", "").strip()
+            )
         return False
 
     def status(self, broker: str) -> str:
@@ -28,6 +39,9 @@ class ProviderRegistry:
 
     async def get(self, broker: str) -> Any | None:
         if broker not in self._locks:
+            return None
+        if self.enabled_provider not in {"all", broker}:
+            self._states[broker] = "DISCONNECTED"
             return None
         if not self.configured(broker):
             self._states[broker] = "NOT_VERIFIED"
