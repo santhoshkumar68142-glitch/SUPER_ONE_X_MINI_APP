@@ -39,7 +39,10 @@ jobs:
           node --check frontend/settings-store.js
           node --check frontend/alert-engine.js
           node --check frontend/market-intelligence.js
-          node --check frontend/strategy-lab.js\n          node --check frontend/ict-smc-engine.js\n          node --check frontend/pair-ranking.js\n          node --check frontend/entry-timing.js
+          node --check frontend/strategy-lab.js
+          node --check frontend/ict-smc-engine.js
+          node --check frontend/pair-ranking.js
+          node --check frontend/entry-timing.js
           node --check backend/worker.js
 
       - name: Build Telegram Mini App
