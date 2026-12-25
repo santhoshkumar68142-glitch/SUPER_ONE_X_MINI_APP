@@ -39,8 +39,8 @@ test("paper analytics breaks down by expiry, asset and timeframe",()=>{
 });
 
 test("history filters combine result, expiry and asset",()=>{
- assert.deepEqual(analytics.filter(rows,{result:"WIN",expiry:60,symbol:"btc"}).map(x=>x.id),["a"]);
- assert.deepEqual(analytics.filter(rows,{result:"ALL",expiry:"ALL",symbol:"eth"}).map(x=>x.id),["c","d"]);
+ assert.equal(analytics.filter(rows,{result:"WIN",expiry:60,symbol:"btc"}).map(x=>x.id).join(","),"a");
+ assert.equal(analytics.filter(rows,{result:"ALL",expiry:"ALL",symbol:"eth"}).map(x=>x.id).join(","),"c,d");
 });
 
 test("history filter excludes malformed records and accepts all results",()=>{
