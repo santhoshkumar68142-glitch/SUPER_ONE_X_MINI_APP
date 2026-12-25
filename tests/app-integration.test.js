@@ -7,8 +7,8 @@ const html = fs.readFileSync("frontend/index.html", "utf8");
 const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
 
 test("every local script and stylesheet referenced by the Mini App exists", () => {
-  const scripts = [...html.matchAll(/<script\\s+src=["']([^"']+)["']/g)].map(match => match[1]);
-  const localScripts = scripts.filter(src => !/^https?:\\/\\//i.test(src));
+  const scripts = html.split("<script src=").slice(1).map(part => part.split('"')[1]).filter(Boolean);
+  const localScripts = scripts.filter(src => !src.startsWith("http://") && !src.startsWith("https://"));
   for (const src of localScripts) {
     assert.ok(fs.existsSync(path.join("frontend", src)), "Missing frontend script: " + src);
   }
@@ -25,7 +25,7 @@ test("required strategy, calibration, alert and settings controls are present", 
     "telegramDeliveryStatus",
     "providerHealthStatus"
   ]) {
-    assert.match(html, new RegExp('id=["']' + id + '["']'));
+    assert.ok(html.includes('id="' + id + '"'), "Missing UI control: " + id);
   }
 });
 
