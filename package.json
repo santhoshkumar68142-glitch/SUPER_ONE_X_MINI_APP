@@ -7,7 +7,8 @@
     "dev": "vite frontend --host 0.0.0.0",
     "build": "vite build frontend",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test"
+    "test": "node --test",
+    "verify:build": "node scripts/verify-build.mjs"
   },
   "dependencies": {
     "lightweight-charts": "4.2.2"
