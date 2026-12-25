@@ -10,7 +10,7 @@
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 .page{display:none}.page.active{display:block}
-.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(7,minmax(66px,1fr));overflow-x:auto;scrollbar-width:thin;gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
+.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(8,minmax(66px,1fr));overflow-x:auto;scrollbar-width:thin;gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
 .nav-btn{border:0;background:transparent;color:#8292aa;padding:9px 2px;border-radius:9px;font-size:10px;font-weight:800}
 .nav-btn span{display:block;font-size:19px;margin-bottom:3px}
 .nav-btn.active{background:#12304a;color:#00e5ff}
@@ -39,6 +39,7 @@
  <button class="nav-btn" data-page="signals"><span>↗</span>SIGNALS</button>
  <button class="nav-btn" data-page="scanner"><span>⌕</span>SCANNER</button>
  <button class="nav-btn" data-page="intel"><span>⌁</span>INTEL</button>
+ <button class="nav-btn" data-page="ict"><span>⌗</span>ICT/SMC</button>
  <button class="nav-btn" data-page="strategy"><span>◎</span>STRATEGY</button>
  <button class="nav-btn" data-page="history"><span>▤</span>HISTORY</button>
  <button class="nav-btn" data-page="settings"><span>⚙</span>SETTINGS</button>
@@ -149,7 +150,25 @@
  </section>
 </section>
 
-<section class="page" id="page-strategy">
+<section class="page" id="page-ict">
+ <div class="page-heading"><p class="eyebrow">PRICE ACTION RESEARCH</p><h2>ICT / SMC Diagnostics</h2><p>Structure, liquidity sweep and imbalance heuristics from completed candles</p></div>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">MARKET STRUCTURE</p><h3>BOS & CHoCH CANDIDATES</h3></div><span id="ictStatus">WAITING</span></div>
+  <div class="intel-grid"><div><span>STRUCTURE</span><strong id="ictStructure">WAITING</strong></div><div><span>CHANGE OF CHARACTER</span><strong id="ictChoch">WAITING</strong></div><div><span>LIQUIDITY SWEEP</span><strong id="ictSweep">WAITING</strong></div><div><span>DISPLACEMENT</span><strong id="ictDisplacement">WAITING</strong></div></div>
+ </section>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">PRICE ZONES</p><h3>SWING LEVELS & IMBALANCE</h3></div></div>
+  <div class="intel-levels"><div><span>RECENT SWING HIGH</span><strong id="ictSwingHigh">WAITING</strong></div><div><span>RECENT SWING LOW</span><strong id="ictSwingLow">WAITING</strong></div></div>
+  <div id="ictFvgList"><p class="empty-state">Waiting for completed candles.</p></div>
+  <div class="settings-row"><span>DISPLACEMENT CANDLE</span><strong id="ictOrderBlock">WAITING</strong></div>
+  <p class="helper-text" id="ictNote">Diagnostics require at least 30 completed candles.</p>
+ </section>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">IMPORTANT LIMITATION</p><h3>HEURISTIC ANALYSIS ONLY</h3></div></div>
+  <p class="helper-text">BOS, CHoCH, FVG, liquidity sweep and displacement are candle-derived candidates. The app has no institutional order-flow feed, broker order book, verified resting liquidity or institutional position data. These labels do not prove institutional activity and do not generate a standalone CALL/PUT signal.</p>
+ </section>
+</section>
+\n<section class="page" id="page-strategy">
  <div class="page-heading"><p class="eyebrow">RESEARCH WORKBENCH</p><h2>Strategy Lab</h2><p>Compare independent directional rule sets on historical completed candles</p></div>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">HISTORICAL COMPARISON</p><h3>STRATEGY BENCHMARK</h3></div><span id="strategyStatus">READY</span></div>
@@ -264,7 +283,7 @@
 <script src="data-providers.js"></script>
 <script src="settings-store.js"></script>
 <script src="alert-engine.js"></script>
-<script src="market-intelligence.js"></script>
+<script src="market-intelligence.js"></script>\n<script src="ict-smc-engine.js"></script>\n<script src="pair-ranking.js"></script>\n<script src="entry-timing.js"></script>
 <script src="strategy-lab.js"></script>
 <script src="scanner-engine.js"></script>
 <script src="backtest-engine.js"></script>
