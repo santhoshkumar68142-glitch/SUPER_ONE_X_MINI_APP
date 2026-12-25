@@ -1,0 +1,97 @@
+# Broker Feed Adapter Plan — Open-Source Route
+
+Status: research completed; broker adapters are not yet implemented or verified.
+
+## Objective
+
+Add broker-specific, read-only data adapters for Quotex and Pocket Option so the Mini App can consume each platform's own catalogue, candles and live price stream. Keep Binance/Coinbase as optional reference sources only. Never relabel exchange prices as broker prices.
+
+No broker order execution, account balance access, deal creation, or trade management is in scope.
+
+## Open-source projects evaluated
+
+### Quotex — PyQuotex
+
+- Repository: https://github.com/cleitonleonel/pyquotex
+- License: MIT.
+- Current package metadata specifies Python >=3.12 and <4.0.
+- Exposes a Python WebSocket client and candle/history helpers; public examples include asset discovery and candle retrieval.
+- The user's referenced historical-data project is https://github.com/usmanch96/quotex-historical-data. It is MIT-licensed and contains a patched PyQuotex copy with deep historical candle pagination and a CSV validation utility.
+- This is an unofficial community integration. Quotex does not publish a supported developer API. Session/login challenges and protocol changes can interrupt the connection; the feed must fail closed rather than silently reuse stale candles.
+
+### Pocket Option — Pocket Trader
+
+- Repository: https://github.com/ALSHAWAFI/pocket-option-api
+- License: MIT.
+- Async Python Socket.IO client with reconnect/heartbeat support, typed event models, asset update events, live price updates and candle-related events.
+- Its README documents a session ID and numeric user ID for authentication. These values are secrets and must remain server-side.
+- The repository explicitly states that the platform protocol is undocumented and can change without notice. Its own documentation recommends development against a demo session first.
+
+An older Sudip-T/pocketoption-api wrapper was reviewed but is not selected as the primary adapter.
+
+## Runtime architecture
+
+The current Cloudflare Worker hosts the static Mini App and Telegram alert endpoint. It is not the correct runtime for Python libraries that need long-lived Socket.IO/WebSocket sessions. Add a separate Python feed gateway service:
+
+- backend/broker_feed/ — FastAPI service and provider adapters.
+- Quotex adapter — PyQuotex, read-only methods only.
+- Pocket Option adapter — Pocket Trader, read-only methods only.
+- Common normalized contract — provider, broker, book, symbol, timeframe, OHLCV, source timestamp, received timestamp, closed flag, connection state and source freshness.
+- Frontend connects to the gateway over HTTPS/WebSocket. The gateway URL is configurable; broker credentials never reach the browser.
+- Existing Cloudflare Worker remains responsible for static hosting and Telegram alert delivery.
+
+The gateway must not expose library trading methods. Only explicit allowlisted data methods are called.
+
+## Catalogue rules
+
+Maintain separate catalogues for each broker and book:
+
+- quotex_regular
+- quotex_otc
+- pocket_option_regular
+- pocket_option_otc
+
+Do not assume the same symbol ID or availability across brokers. Use each provider's returned instrument IDs and open/closed status. Never create a hardcoded fallback catalogue or infer OTC status solely from a symbol name.
+
+If the underlying library only returns an incomplete catalogue, show that exact limitation and do not claim full catalogue coverage.
+
+## Secrets and configuration
+
+Server-side environment variables only:
+
+- QUOTEX_EMAIL and QUOTEX_PASSWORD (or a supported session mechanism from the selected PyQuotex version).
+- PO_SESSION, PO_UID, PO_REGION, and PO_IS_DEMO.
+- BROKER_FEED_API_KEY to protect the gateway from public access.
+- ALLOWED_ORIGINS for the deployed Mini App origin.
+
+Never commit .env, session IDs, passwords, API keys or broker cookies. Never request credentials in chat. Prefer demo sessions for initial validation. Do not store credentials in localStorage or frontend settings.
+
+## Verification gates before a broker can be labelled LIVE
+
+1. Authentication succeeds and the library reports a connected/authorized state.
+2. The instrument catalogue is fetched dynamically from that exact broker.
+3. Each instrument is tagged with its provider-returned book and availability; no cross-broker symbol mapping.
+4. Candle timestamps, timezone, timeframe spacing, OHLC geometry and duplicates are validated.
+5. Live updates arrive with fresh timestamps and are matched to the selected symbol.
+6. A sample of broker candles/ticks is compared against the corresponding broker terminal for the same symbol and time window.
+7. Reconnect, stale-feed, missing-candle, market-closed and authentication-expired tests pass.
+8. The Mini App shows LIVE only after all gates pass. Otherwise show SNAPSHOT, STALE, DISCONNECTED or NOT VERIFIED and force WAIT.
+
+A library README or a successful socket connection alone is not proof that the feed matches the broker terminal.
+
+## Implementation sequence
+
+1. Build the FastAPI gateway contract, secret handling, health endpoint and tests.
+2. Implement Quotex read-only catalogue/candle/live adapter using PyQuotex.
+3. Implement Pocket Option read-only asset/candle/live adapter using Pocket Trader.
+4. Add normalized WebSocket delivery and stale-feed/reconnect protection.
+5. Connect the Mini App provider selector and broker-specific catalogue.
+6. Run automated tests and compare live data against demo terminals before enabling broker signal gates.
+
+## Current status
+
+- Quotex live binary feed: NOT VERIFIED.
+- Pocket Option live binary feed: NOT VERIFIED.
+- Regular + OTC catalogues: NOT VERIFIED.
+- Open-source integration route: IDENTIFIED; gateway implementation and terminal comparison remain outstanding.
+- No broker order execution is implemented or planned.
