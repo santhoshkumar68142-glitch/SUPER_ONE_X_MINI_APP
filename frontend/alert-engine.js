@@ -62,7 +62,7 @@
     try { target=new URL(endpoint); if(target.protocol!=="https:")throw new Error("HTTPS required"); }
     catch { if(status)status.textContent="INVALID WORKER URL"; return; }
     if(status)status.textContent="SENDING";
-    const base=target.origin+target.pathname.replace(/\\/$/,"");
+    const base=target.origin;
     fetch(base+"/telegram-alert",{method:"POST",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},
       body:JSON.stringify({direction:detail.direction,symbol:detail.symbol,timeframe:detail.timeframe,expirySeconds:Number(detail.expirySeconds||60),score:Number(detail.score)})})
       .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"Delivery failed");if(status)status.textContent="DELIVERED";if(note)note.textContent="Telegram alert delivered by the configured Worker.";})
