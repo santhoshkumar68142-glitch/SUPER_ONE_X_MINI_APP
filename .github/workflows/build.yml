@@ -42,6 +42,8 @@ jobs:
           pip install -r ${{ matrix.requirements }}
       - name: Verify provider SDK imports
         run: python -c "${{ matrix.import-check }}"
+      - name: Build isolated provider container
+        run: docker build -f backend/broker_feed/Dockerfile.${{ matrix.provider == 'quotex' && 'quotex' || 'pocket-option' }} -t super-one-${{ matrix.provider }} .
 
   validate-and-build:
     runs-on: ubuntu-latest
