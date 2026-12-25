@@ -55,6 +55,9 @@ class QuotexProvider(ReadOnlyBrokerProvider):
             label = str(item[2]).replace("\n", " ").strip()
             if not asset_id or not symbol or not label:
                 continue
+            # Do not list closed/inactive assets as selectable instruments.
+            if not bool(item[14]):
+                continue
             # The symbol and internal ID both come from the broker's live instrument record.
             symbol_marks_otc = symbol.lower().endswith("_otc")
             label_marks_otc = "otc" in label.lower()
