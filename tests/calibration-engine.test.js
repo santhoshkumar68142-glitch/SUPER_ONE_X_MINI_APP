@@ -19,7 +19,7 @@ test("calibration uses chronological training and holdout partitions", () => {
   const result = engine.evaluate(observations(100), { holdoutRatio: 0.3, minimumBucketSamples: 5 });
   assert.equal(result.trainingSamples + result.holdoutSamples, 67);
   assert.equal(result.status, "OUT_OF_SAMPLE_EVALUATED");
-  assert.equal(result.drawsExcluded, 34);
+  assert.equal(result.drawsExcluded, 33);
 });
 
 test("draws are excluded from directional hit-rate denominator", () => {
