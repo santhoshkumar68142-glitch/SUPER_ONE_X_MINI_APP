@@ -133,3 +133,66 @@ def test_candle_route_uses_provider_data_but_keeps_unverified_status(client, mon
     assert response.json()["status"] == "NOT_VERIFIED"
     assert response.json()["feed_state"] == "UNVERIFIED"
     assert len(response.json()["candles"]) == 1
+
+
+def test_candle_route_rejects_duplicate_provider_timestamps(client, monkeypatch):
+    import time
+    from backend.broker_feed import app as app_module
+
+    class Provider:
+        async def get_catalogue(self, book):
+            return [{"id": "broker-id-1", "symbol": "EURUSD", "label": "EUR/USD",
+                     "book": book, "active": True}]
+
+        async def get_candles(self, symbol, timeframe, limit):
+            now_ms = int(time.time() * 1000)
+            stamp = (now_ms // 60000) * 60000
+            candle = {
+                "broker": "quotex", "book": "regular", "symbol": symbol,
+                "timeframe": timeframe, "timestamp": stamp, "received_at": now_ms,
+                "open": 1.1, "high": 1.2, "low": 1.0, "close": 1.15,
+                "volume": 10, "closed": False,
+            }
+            return [candle, dict(candle)]
+
+    async def fake_get(_broker):
+        return Provider()
+
+    monkeypatch.setattr(app_module.registry, "get", fake_get)
+    response = client.get(
+        "/v1/candles/quotex/regular/EURUSD?timeframe=1m&limit=5",
+        headers={"X-Broker-Feed-Key": "test-only-key"},
+    )
+    assert response.status_code == 503
+    assert "Duplicate" in response.json()["detail"]
+
+
+def test_candle_route_rejects_provider_identity_mismatch(client, monkeypatch):
+    import time
+    from backend.broker_feed import app as app_module
+
+    class Provider:
+        async def get_catalogue(self, book):
+            return [{"id": "broker-id-1", "symbol": "EURUSD", "label": "EUR/USD",
+                     "book": book, "active": True}]
+
+        async def get_candles(self, symbol, timeframe, limit):
+            now_ms = int(time.time() * 1000)
+            stamp = (now_ms // 60000) * 60000
+            return [{
+                "broker": "quotex", "book": "regular", "symbol": "GBPUSD",
+                "timeframe": timeframe, "timestamp": stamp, "received_at": now_ms,
+                "open": 1.1, "high": 1.2, "low": 1.0, "close": 1.15,
+                "volume": 10, "closed": False,
+            }]
+
+    async def fake_get(_broker):
+        return Provider()
+
+    monkeypatch.setattr(app_module.registry, "get", fake_get)
+    response = client.get(
+        "/v1/candles/quotex/regular/EURUSD?timeframe=1m&limit=5",
+        headers={"X-Broker-Feed-Key": "test-only-key"},
+    )
+    assert response.status_code == 502
+    assert "identity" in response.json()["detail"]
