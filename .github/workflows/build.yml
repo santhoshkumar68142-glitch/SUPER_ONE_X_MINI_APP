@@ -52,3 +52,6 @@ jobs:
 
       - name: Build Telegram Mini App
         run: npm run build
+
+      - name: Verify production bundles
+        run: npm run verify:build
