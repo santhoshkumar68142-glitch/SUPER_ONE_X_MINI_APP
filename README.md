@@ -1,71 +1,40 @@
-SUPER_ONE_X_MINI_APP
+# SUPER_ONE_X Mini App
 
-Advanced All-in-One Binary Trading Intelligence Platform
+Mobile-first Telegram Mini App for binary-market research and signal intelligence. Development is ongoing.
 
-SUPER_ONE_X is a mobile-first Telegram Mini App designed for binary market analysis and trading intelligence.
+## Implemented modules
 
-Core Modules
+- Binance Spot crypto market catalogue, REST candle history and WebSocket candle updates.
+- Coinbase Exchange product catalogue and REST candle snapshots. Coinbase is not labelled LIVE by this app.
+- Live candle chart, OHLC display and candle countdown.
+- Rule-based CALL / PUT / WAIT analysis using completed candles.
+- Pre-advance next-candle direction model with transparent factor checks.
+- Strict signal quality gates: fresh Binance LIVE stream, minimum completed history, review timing window and configurable minimum model score.
+- Multi-pair scanner and multi-timeframe consensus scanner using supported Binance Spot intervals.
+- Market Intelligence: EMA, RSI, MACD line, ATR, volatility, support/resistance and candle-pattern heuristics.
+- ICT/SMC candle-derived diagnostics: BOS/CHoCH candidates, liquidity-sweep candidates, FVG candidates and displacement zones.
+- Pair suitability ranking and entry timing diagnostics.
+- Strategy Lab, historical backtesting, paper signal history and performance summaries.
+- Alerts Centre and opt-in device notifications.
 
-- Live Market Dashboard
-- Quotex and Pocket Option Market Catalogue
-- Pre-Advance CALL / PUT / WAIT Signals
-- Live Candle Monitoring
-- Multi-Timeframe Analysis
-- Entry Timing and Expiry Analysis
-- Multi-Asset Scanner
-- Technical Indicators and Candle Patterns
-- Market Trend and Volatility Analysis
-- Strategy Builder
-- Historical Backtesting
-- Paper Trading
-- Signal History and Performance Analytics
-- Telegram Alerts
-- GitHub and Reddit Strategy Research
+## Data integrity
 
-Data Sources
+Binance Spot and Coinbase Exchange prices are crypto spot reference data. They are not Quotex or Pocket Option broker quotes. Broker feeds are NOT VERIFIED. OTC, Forex, stocks, commodities and indices remain unavailable until exact provider-supported instruments and feeds are independently verified. No synthetic feed is displayed.
 
-- Binance Public Market Data
-- Other verified free market-data providers
-- Verified Quotex and Pocket Option instrument feeds
-- Open-source GitHub projects
-- Reddit trading research
+Model scores are heuristic scores, not calibrated probabilities or guarantees. Backtests do not model broker payout, spread, slippage, execution latency or all real-world constraints. ICT/SMC outputs are candle-derived heuristics, not institutional order-flow data.
 
-Development Principles
+## Alerts
 
-- Free tools and free data sources wherever possible
-- Mobile-first responsive design
-- Separate pages for each major module
-- No fabricated live data or signals
-- Clear LIVE, DELAYED and UNAVAILABLE feed status
-- Historical testing before strategy performance claims
-- No automatic broker trade execution
+Device alerts require user permission, enabled notification settings, a fresh Binance WebSocket stream and qualifying signal conditions. The Alerts Centre stores local event history. Notifications operate while the Mini App is active; background delivery is not guaranteed. The optional Worker Telegram endpoint is not considered configured until server-side secrets and an authorized caller are deployed.
 
-Technology
+## Development
 
-- HTML, CSS and JavaScript
-- Lightweight Charts
-- Vite
-- Cloudflare Workers (planned backend)
+- Work on the `development` branch only.
+- `main` is not modified by this workflow.
+- Run `npm test`, JavaScript syntax checks and `npm run build` through GitHub Actions.
+- No broker order execution.
+- Free-first data and tooling; respect provider terms and rate limits.
 
-Disclaimer
+## Disclaimer
 
-Signals are experimental analysis estimates. They do not guarantee accuracy or profitability.
-
-
-Development additions
-
-- Opt-in device notification preferences and alert history.
-- Alerts gated to fresh LIVE Binance WebSocket data.
-- Technical diagnostics: EMA 9/21/50, RSI 14, MACD line, ATR 14, volatility, support/resistance, candle-pattern heuristics and swing structure.
-- Optional Cloudflare Worker Telegram endpoint. Configure TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ALERT_API_KEY and ALLOWED_ORIGINS as Worker secrets/vars. Never commit secrets. A trusted server-side caller is required; do not expose ALERT_API_KEY in frontend code.
-
-
-Latest research modules
-
-- ICT/SMC candle-structure diagnostics: BOS/CHoCH candidates, liquidity-sweep candidates, FVG candidates and displacement zones.
-- Pair suitability ranking with transparent trend, liquidity and volatility components.
-- Live entry timing validation with monitoring/checkpoint/final-check/entry-window states.
-- Binary expiry selection remains separate from chart timeframe.
-- Strategy Lab compares trend, momentum and breakout rules on completed historical candles.
-
-Limitations: Binance Spot and Coinbase Exchange data are crypto spot references, not Quotex/Pocket Option broker quotes. ICT/SMC outputs are candle-only heuristics. No OTC, Forex, stock, commodity or index feed is claimed as integrated. No live entry is allowed from a REST snapshot.\n\nCI validates unit tests, JavaScript syntax and the Vite production bundle on the development branch.
+Experimental research only. Signals can be wrong. No guaranteed accuracy, profitability or trading outcome.
