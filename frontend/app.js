@@ -1460,12 +1460,42 @@ async function runStrategyComparison(){
   const result=window.SUPER_ONE_STRATEGY_LAB.compare(completed,{expirySeconds,timeframeSeconds});
   const container=$("strategyResults");if(container){
    container.replaceChildren();
+   const rankPanel=document.createElement("div");rankPanel.className="strategy-ranking";
+   const rankTitle=document.createElement("strong");rankTitle.textContent="STRATEGY RANKING · NET SIMULATED UNITS";
+   rankPanel.appendChild(rankTitle);
+   result.ranking.forEach(item=>{
+    const line=document.createElement("div");line.className="strategy-rank-row";
+    const name=document.createElement("span");name.textContent="#"+item.rank+" "+({trend:"TREND CONTINUATION",momentum:"MOMENTUM CONFIRMATION",breakout:"VOLUME BREAKOUT"})[item.name];
+    const net=document.createElement("b");net.textContent=(item.netUnits>0?"+":"")+item.netUnits+" units";
+    line.append(name,net);rankPanel.appendChild(line);
+   });
+   container.appendChild(rankPanel);
    result.strategies.forEach(item=>{
-    const row=document.createElement("div");row.className="strategy-result";
-    const title=document.createElement("strong");title.textContent=({trend:"TREND CONTINUATION",momentum:"MOMENTUM CONFIRMATION",breakout:"VOLUME BREAKOUT"})[item.name];
+    const row=document.createElement("section");row.className="strategy-result";
+    const title=document.createElement("strong");title.textContent="#"+item.rank+" · "+({trend:"TREND CONTINUATION",momentum:"MOMENTUM CONFIRMATION",breakout:"VOLUME BREAKOUT"})[item.name];
     const stats=document.createElement("span");stats.textContent=item.trades+" trades · "+item.wins+" wins · "+item.losses+" losses · "+item.draws+" draws";
     const rate=document.createElement("b");rate.textContent=item.winRate===null?"No decided trades":item.winRate.toFixed(1)+"% directional hit rate";
-    row.append(title,stats,rate);container.appendChild(row);
+    const risk=document.createElement("span");risk.className="strategy-risk";risk.textContent="Net simulated result: "+(item.netUnits>0?"+":"")+item.netUnits+" units · Max drawdown: "+item.maxDrawdownUnits+" units";
+    row.append(title,stats,rate,risk);
+    const details=document.createElement("details");details.className="strategy-trade-details";
+    const summary=document.createElement("summary");summary.textContent="TRADE-BY-TRADE DETAILS · "+item.trades+" total · latest "+item.results.length;
+    details.appendChild(summary);
+    if(item.results.length){
+     const list=document.createElement("div");list.className="strategy-trade-list";
+     item.results.forEach(trade=>{
+      const line=document.createElement("div");line.className="strategy-trade-row";
+      const when=document.createElement("span");when.textContent=new Date(trade.entryTime).toLocaleString();
+      const side=document.createElement("span");side.textContent=trade.direction+" · "+(trade.expirySeconds/60)+"m";
+      const outcome=document.createElement("b");outcome.textContent=trade.result;
+      outcome.className="trade-"+trade.result.toLowerCase();
+      const prices=document.createElement("small");prices.textContent="Entry "+trade.entryPrice+" → Exit "+trade.exitPrice;
+      line.append(when,side,outcome,prices);list.appendChild(line);
+     });
+     details.appendChild(list);
+    }else{
+     const empty=document.createElement("p");empty.className="helper-text";empty.textContent="No qualifying signals in this sample.";details.appendChild(empty);
+    }
+    row.appendChild(details);container.appendChild(row);
    });
   }
   setText("strategyStatus","COMPARISON COMPLETE");
