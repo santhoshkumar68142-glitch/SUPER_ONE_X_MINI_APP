@@ -79,7 +79,7 @@
       holdoutSamples: holdout.length,
       holdoutRatio,
       minimumBucketSamples,
-      holdoutHitRate: overallRate === null ? null : Number(overallRate.toFixed(2)),
+      holdoutHitRate: !adequate || overallRate === null ? null : Number(overallRate.toFixed(2)),
       buckets: Object.freeze(buckets),
       status: adequate ? "OUT_OF_SAMPLE_EVALUATED" : "INSUFFICIENT_HISTORY",
       note: adequate
