@@ -10,7 +10,7 @@
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 .page{display:none}.page.active{display:block}
-.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
+.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
 .nav-btn{border:0;background:transparent;color:#8292aa;padding:9px 2px;border-radius:9px;font-size:10px;font-weight:800}
 .nav-btn span{display:block;font-size:19px;margin-bottom:3px}
 .nav-btn.active{background:#12304a;color:#00e5ff}
@@ -38,6 +38,7 @@
  <button class="nav-btn active" data-page="home"><span>⌂</span>HOME</button>
  <button class="nav-btn" data-page="signals"><span>↗</span>SIGNALS</button>
  <button class="nav-btn" data-page="scanner"><span>⌕</span>SCANNER</button>
+ <button class="nav-btn" data-page="intel"><span>⌁</span>INTEL</button>
  <button class="nav-btn" data-page="history"><span>▤</span>HISTORY</button>
  <button class="nav-btn" data-page="settings"><span>⚙</span>SETTINGS</button>
 </nav>
@@ -146,6 +147,16 @@
  </section>
 </section>
 
+<section class="page" id="page-intel">
+ <div class="page-heading"><p class="eyebrow">ADVANCED MARKET RESEARCH</p><h2>Market Intelligence</h2><p>Indicator, volatility, structure and candle-pattern diagnostics</p></div>
+ <section class="panel"><div class="section-heading"><div><p class="eyebrow">TREND & MOMENTUM</p><h3>TECHNICAL INDICATORS</h3></div><span class="section-indicator">COMPLETED CANDLES</span></div>
+ <div class="intel-grid"><div><span>TREND EMA 9/21/50</span><strong id="intelTrend">WAITING</strong></div><div><span>RSI 14</span><strong id="intelRsi">WAITING</strong></div><div><span>MACD LINE</span><strong id="intelMacd">WAITING</strong></div><div><span>ATR 14</span><strong id="intelAtr">WAITING</strong></div><div><span>ATR VOLATILITY</span><strong id="intelVolatility">WAITING</strong></div><div><span>MARKET STRUCTURE</span><strong id="intelStructure">WAITING</strong></div></div></section>
+ <section class="panel"><div class="section-heading"><div><p class="eyebrow">PRICE ACTION</p><h3>SUPPORT & RESISTANCE</h3></div></div>
+ <div class="intel-levels"><div><span>20-CANDLE SUPPORT</span><strong id="intelSupport">WAITING</strong></div><div><span>20-CANDLE RESISTANCE</span><strong id="intelResistance">WAITING</strong></div></div>
+ <div class="settings-row"><span>CANDLE PATTERNS</span><strong id="intelPatterns">WAITING</strong></div><p class="helper-text" id="intelNote">Waiting for completed candle history.</p></section>
+ <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT ACTIVITY</p><h3>RECENT SIGNAL ALERTS</h3></div><span class="muted">LOCAL DEVICE</span></div><div id="intelAlerts"><p class="empty-state">No signal alerts recorded.</p></div></section>
+ <section class="panel"><div class="section-heading"><div><p class="eyebrow">DATA TRANSPARENCY</p><h3>SUPPORTED FEED SCOPE</h3></div></div><p class="helper-text">Binance Spot and Coinbase Exchange public crypto data are integrated. These are not Quotex/Pocket Option broker quotes. OTC, forex, stocks, commodities and indices remain unavailable until exact instruments and feeds are verified.</p></section>
+</section>
 <!-- HISTORY PAGE -->
 <section class="page" id="page-history">
  <div class="page-heading"><p class="eyebrow">PERFORMANCE</p><h2>History & Analytics</h2><p>Recorded signals, paper evaluation and historical backtesting</p></div>
@@ -192,9 +203,12 @@
   <div class="settings-row"><label>Entry checkpoint</label><p class="helper-text">Checkpoint timing will be configurable after its calculation is corrected and tested.</p></div>
  </section>
  <section class="panel alert-panel">
-  <div class="section-heading"><div><p class="eyebrow">NOTIFICATION CENTRE</p><h3>TELEGRAM ALERTS</h3></div><span id="alertStatus">NOT CONNECTED</span></div>
-  <p class="helper-text">Telegram notifications will be enabled after secure bot configuration.</p>
-  <div class="alert-settings"><label for="alertToggle">Signal notifications</label><input type="checkbox" id="alertToggle" disabled></div>
+  <div class="section-heading"><div><p class="eyebrow">NOTIFICATION CENTRE</p><h3>DEVICE SIGNAL ALERTS</h3></div><span id="alertStatus">DISABLED</span></div>
+  <p class="helper-text">Opt-in browser notifications. Alerts require fresh LIVE Binance stream data; Coinbase snapshots and unverified broker feeds are excluded.</p>
+  <button type="button" class="primary-button" id="enableNotificationsButton">ENABLE DEVICE NOTIFICATIONS</button>
+  <div class="alert-settings"><label for="alertToggle">Signal notifications</label><input type="checkbox" id="alertToggle"></div>
+  <div class="alert-settings"><label for="soundToggle">Alert sound preference</label><input type="checkbox" id="soundToggle"></div>
+  <label for="minimumScoreSelect">Minimum model score (not probability)</label><select id="minimumScoreSelect"><option value="55">55 / 100</option><option value="60" selected>60 / 100</option><option value="65">65 / 100</option><option value="70">70 / 100</option><option value="75">75 / 100</option><option value="80">80 / 100</option></select>
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">DATA PROVIDERS</p><h3>CONNECTION STATUS</h3></div></div>
@@ -227,6 +241,9 @@
 })();
 </script>
 <script src="data-providers.js"></script>
+<script src="settings-store.js"></script>
+<script src="alert-engine.js"></script>
+<script src="market-intelligence.js"></script>
 <script src="scanner-engine.js"></script>
 <script src="backtest-engine.js"></script>
 <script src="app.js"></script>
