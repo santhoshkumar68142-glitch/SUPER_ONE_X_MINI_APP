@@ -2016,9 +2016,17 @@ async function loadBrokerCatalogue() {
       list.appendChild(empty);
       return;
     }
+    const instrumentSelect = $("brokerInstrumentSelect");
+    if (instrumentSelect) instrumentSelect.replaceChildren();
     instruments.forEach(item => {
       const symbol = String(item.symbol || "");
       if (!symbol || symbol.length > 64) return;
+      if (instrumentSelect) {
+        const option = document.createElement("option");
+        option.value = symbol;
+        option.textContent = symbol;
+        instrumentSelect.appendChild(option);
+      }
       const row = document.createElement("div");
       row.className = "settings-row";
       const name = document.createElement("strong");
@@ -2040,6 +2048,32 @@ async function loadBrokerCatalogue() {
     }
   } finally {
     if (button) { button.disabled = false; button.textContent = "LOAD PROVIDER CATALOGUE"; }
+  }
+}
+
+async function loadBrokerCandlePreview() {
+  const broker = $("brokerProviderSelect")?.value || "quotex";
+  const book = $("brokerBookSelect")?.value || "regular";
+  const symbol = $("brokerInstrumentSelect")?.value || "";
+  const timeframe = $("brokerTimeframeSelect")?.value || "1m";
+  if (!symbol) { setText("brokerCandlePreview", "Choose a provider-returned instrument first."); return; }
+  const button = $("loadBrokerCandlesButton");
+  if (button) { button.disabled = true; button.textContent = "FETCHING..."; }
+  setText("brokerCandlePreview", "Requesting broker-native candles. These remain unverified and are excluded from signals.");
+  try {
+    const result = await window.SUPER_ONE_BROKER_FEED.candles(broker, book, symbol, timeframe, 30);
+    const candles = Array.isArray(result.candles) ? result.candles : [];
+    setText("brokerFeedStatus", "NOT VERIFIED");
+    if (!candles.length) { setText("brokerCandlePreview", result.message || "No validated broker candles returned."); return; }
+    const latest = candles[candles.length - 1];
+    const stamp = Number(latest.timestamp);
+    const time = Number.isFinite(stamp) ? new Date(stamp).toLocaleString("en-IN") : "unknown time";
+    setText("brokerCandlePreview", candles.length + " provider candles · " + symbol + " · " + timeframe.toUpperCase() + " · latest O " + latest.open + " / H " + latest.high + " / L " + latest.low + " / C " + latest.close + " · " + time + " · STATUS NOT VERIFIED. This preview is not connected to the signal engine.");
+  } catch (error) {
+    setText("brokerFeedStatus", error.status === 401 ? "AUTH REQUIRED" : error.status === 503 ? "NOT CONFIGURED" : "UNAVAILABLE");
+    setText("brokerCandlePreview", error.message || "Broker candles unavailable.");
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "FETCH BROKER CANDLES (PREVIEW)"; }
   }
 }
 
@@ -2083,12 +2117,15 @@ function saveTelegramWorkerSetting() {
 
 function setupEventListeners() {
   const brokerLoadButton=$("loadBrokerCatalogueButton");
+  $("loadBrokerCandlesButton")?.addEventListener("click", loadBrokerCandlePreview);
   brokerLoadButton?.addEventListener("click", loadBrokerCatalogue);
   $("brokerProviderSelect")?.addEventListener("change", () => {
     setText("brokerFeedStatus", "NOT VERIFIED");
     setText("brokerInstrumentCount", "0");
     setText("brokerFeedMessage", "Load the selected broker's own provider catalogue. Regular and OTC are queried separately.");
     $("brokerInstrumentList")?.replaceChildren();
+    $("brokerInstrumentSelect")?.replaceChildren();
+    setText("brokerCandlePreview", "Load a provider catalogue before requesting candles.");
   });
   $("brokerBookSelect")?.addEventListener("change", () => {
     setText("brokerFeedStatus", "NOT VERIFIED");
