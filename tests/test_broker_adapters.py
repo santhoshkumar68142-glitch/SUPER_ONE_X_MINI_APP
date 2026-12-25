@@ -293,3 +293,22 @@ async def test_pocket_option_includes_current_forming_candle(monkeypatch):
     assert candles[-1]["timestamp"] == 1800000060000
     assert candles[-1]["closed"] is False
     await provider.close()
+
+
+def test_registry_rejects_pocket_option_live_mode_and_non_demo_region(monkeypatch):
+    from backend.broker_feed.registry import ProviderRegistry
+    monkeypatch.setenv("PO_SESSION", "session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "false")
+    assert ProviderRegistry.configured("pocket_option") is False
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    monkeypatch.setenv("PO_REGION", "wss://api-eu.po.market")
+    assert ProviderRegistry.configured("pocket_option") is False
+
+
+def test_registry_can_be_locked_to_one_provider(monkeypatch):
+    from backend.broker_feed.registry import ProviderRegistry
+    monkeypatch.setenv("BROKER_PROVIDER", "quotex")
+    registry = ProviderRegistry()
+    assert registry.enabled_provider == "quotex"
+    assert registry.status("pocket_option") == "NOT_VERIFIED"
