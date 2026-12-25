@@ -63,6 +63,7 @@ const state = {
   mtfSignalBusy: false,
   mtfSignalResult: null,
   mtfSignalLastAttempt: 0,
+  mtfSignalQueued: false,
   backtestBusy: false,
   strategyBusy: false
 };
@@ -1154,7 +1155,8 @@ function startScannerAutoRefresh() {
 
 async function runSelectedPairMTF() {
   const button = $("runSelectedMtfButton");
-  if (state.mtfSignalBusy) return;
+  if (state.mtfSignalBusy) { state.mtfSignalQueued = true; return; }
+  const requestedSymbol = state.symbol;
   if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
@@ -1186,7 +1188,12 @@ async function runSelectedPairMTF() {
   } finally {
     state.mtfSignalBusy = false;
     if (button) { button.disabled = false; button.textContent = "REFRESH SELECTED-PAIR MTF"; }
-    updateSignalAnalysis();
+    if (state.mtfSignalQueued || requestedSymbol !== state.symbol) {
+      state.mtfSignalQueued = false;
+      runSelectedPairMTF();
+    } else {
+      updateSignalAnalysis();
+    }
   }
 }
 
