@@ -48,6 +48,7 @@ jobs:
           node --check frontend/signal-quality.js
           node --check frontend/calibration-engine.js
           node --check backend/worker.js
+          node -e "JSON.parse(require('fs').readFileSync('wrangler.jsonc', 'utf8'))"
 
       - name: Build Telegram Mini App
         run: npm run build
