@@ -84,6 +84,12 @@
   <div class="intel-grid"><div><span>RETURNED INSTRUMENTS</span><strong id="brokerInstrumentCount">0</strong></div><div><span>VERIFICATION</span><strong>NOT VERIFIED</strong></div></div>
   <p class="helper-text" id="brokerFeedMessage">Broker gateway is read-only. Open this Mini App inside Telegram and configure the Worker and gateway before requesting a catalogue.</p>
   <div id="brokerInstrumentList"><p class="empty-state">No broker instruments loaded.</p></div>
+  <label for="brokerInstrumentSelect">Provider-returned instrument</label>
+  <select id="brokerInstrumentSelect"><option value="">Load catalogue first</option></select>
+  <label for="brokerTimeframeSelect">Broker candle timeframe</label>
+  <select id="brokerTimeframeSelect"><option value="1m">1 minute</option><option value="2m">2 minutes</option><option value="3m">3 minutes</option><option value="5m">5 minutes</option><option value="10m">10 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1d">1 day</option></select>
+  <button type="button" class="secondary-button" id="loadBrokerCandlesButton">FETCH BROKER CANDLES (PREVIEW)</button>
+  <p class="helper-text" id="brokerCandlePreview">Broker candle preview is not connected to the signal engine.</p>
   <p class="helper-text">Provider-returned symbols are displayed only. Catalogue receipt does not prove live quote accuracy. Broker candles and signals remain blocked until terminal comparison is completed.</p>
  </section>
 
@@ -345,10 +351,10 @@
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">BINARY BROKER DATA</p><h3>FEED VERIFICATION</h3></div><span>NOT VERIFIED</span></div>
-  <div class="settings-row"><strong>Quotex regular / OTC</strong><span>UNAVAILABLE</span></div>
-  <div class="settings-row"><strong>Pocket Option regular / OTC</strong><span>UNAVAILABLE</span></div>
+  <div class="settings-row"><strong>Quotex regular / OTC</strong><span>GATEWAY INTEGRATION ADDED · NOT VERIFIED</span></div>
+  <div class="settings-row"><strong>Pocket Option regular / OTC</strong><span>GATEWAY INTEGRATION ADDED · NOT VERIFIED</span></div>
   <div class="settings-row"><strong>Broker-specific live entries</strong><span>BLOCKED</span></div>
-  <p class="helper-text">Binance and Coinbase are reference market-data sources only. Their prices must never be presented as Quotex or Pocket Option quotes. Broker instruments remain hidden until a provider's catalogue and prices are verified against the matching broker terminal.</p>
+  <p class="helper-text">Binance and Coinbase are reference market-data sources only. Their prices must never be presented as Quotex or Pocket Option quotes. Use the broker catalogue and candle preview on the Home page. Returned instruments and candles remain NOT VERIFIED until matched against the corresponding broker terminal; they are not used by the signal engine.</p>
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">DATA PROVIDERS</p><h3>CONNECTION STATUS</h3></div></div>
