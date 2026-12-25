@@ -1998,6 +1998,7 @@ function loadTelegramWorkerSetting() {
   let saved = "";
   try { saved = localStorage.getItem("super_one_worker_url") || ""; } catch {}
   if (!saved) saved = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim() || "";
+  if (!saved && window.location?.hostname?.endsWith(".workers.dev")) saved = window.location.origin;
   if (saved) input.value = saved;
   setText("telegramSettingsStatus", saved ? "URL SAVED" : "NOT CONFIGURED");
 }
