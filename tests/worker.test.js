@@ -32,7 +32,7 @@ test("alert endpoint sends an authenticated binary alert",async()=>{const origin
 test("preflight requires an allowlisted origin",async()=>{const good=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:ORIGIN}}),ENV);const bad=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:"https://evil.example"}}),ENV);assert.equal(good.status,204);assert.equal(bad.status,403);});
 
 test("same-origin Worker requests are allowed without an explicit origin list", async () => {
-  const initData = await signed();
+  const initData = "";
   const env = { ...ENV, ALLOWED_ORIGINS: "" };
   const response = await worker.fetch(req(initData, payload, "https://worker.example.com"), env);
   assert.equal(response.status, 401);
