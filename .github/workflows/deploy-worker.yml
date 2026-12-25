@@ -1,7 +1,9 @@
 name: Deploy SUPER ONE X Telegram Mini App
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - development
 
 permissions:
   contents: read
@@ -31,6 +33,7 @@ jobs:
         run: npm run build
 
       - name: Check required deployment secrets
+        if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -46,6 +49,7 @@ jobs:
           done
 
       - name: Deploy Worker, static Mini App and encrypted Telegram secrets
+        if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
