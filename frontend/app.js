@@ -100,6 +100,29 @@ function getIntervalMilliseconds() {
   return INTERVALS[state.interval]?.milliseconds || 60000;
 }
 
+function renderProviderHealth() {
+  const healthApi = window.SUPER_ONE_DATA_HEALTH;
+  if (!healthApi) return;
+  const report = healthApi.evaluate({
+    candles: state.candles,
+    timeframeMs: getIntervalMilliseconds(),
+    feedStatus: state.provider === "coinbase" ? "SNAPSHOT" : state.connected ? "LIVE" : "OFFLINE",
+    lastMessageTime: state.lastMessageTime,
+    now: Date.now(),
+    staleAfterMs: CONFIG.STALE_AFTER_MS
+  });
+  setText("providerHealthStatus", report.status);
+  setText("providerHealthFreshness", report.freshness);
+  setText("providerHealthCandles", report.completedCandles + " / " + report.totalCandles);
+  setText("providerHealthGaps", String(report.gapCount));
+  setText("providerHealthIssues", report.issues.length ? report.issues.join(" · ") : "No structural issues detected");
+  const badge = $("providerHealthStatus");
+  if (badge) {
+    badge.style.color = report.status === "HEALTHY" ? "#00e6a0" :
+      report.status === "DEGRADED" || report.status === "SNAPSHOT" ? "#ffc857" : "#ff647c";
+  }
+}
+
 function setConnection(connected, message) {
   state.connected = connected;
   const snapshot = String(message).toUpperCase().includes("SNAPSHOT");
@@ -110,6 +133,7 @@ function setConnection(connected, message) {
     dot.style.background = connected ? "#00e6a0" : snapshot ? "#ffc857" : "#ff496c";
     dot.style.boxShadow = connected ? "0 0 12px #00e6a0" : snapshot ? "0 0 12px #ffc857" : "0 0 12px #ff496c";
   }
+  renderProviderHealth();
   if (!connected) {
     setText("signalDirection", "WAIT");
     setText("signalDescription", snapshot ? "REST snapshot only; no live candle stream" : "Live data is not confirmed");
@@ -257,6 +281,7 @@ function handleMarketChange() {
     state.candles = [];
     state.pendingPaperSignal = null;
     state.lastMessageTime = null;
+    renderProviderHealth();
     setConnection(false, "SOURCE UNAVAILABLE");
     setText("engineStatus", "STANDBY");
     setText("signalEngineStatus", "STANDBY");
@@ -309,6 +334,7 @@ async function loadCandles() {
     hideChartPlaceholder();
     state.lastMessageTime = Date.now();
     updateLatestCandle();
+    renderProviderHealth();
     updateSignalAnalysis();
     if (state.provider === "binance") {
       setConnection(false, "REST SNAPSHOT · STREAM STARTING");
@@ -420,6 +446,7 @@ function receiveLiveCandle(candle) {
 
   hideChartPlaceholder();
   updateLatestCandle();
+  renderProviderHealth();
   updateSignalAnalysis();
 }
 
@@ -1667,6 +1694,7 @@ function startStaleCheck() {
     if (!state.lastMessageTime || !state.connected) return;
 
     const age = Date.now() - state.lastMessageTime;
+    renderProviderHealth();
 
     if (age > CONFIG.STALE_AFTER_MS) {
       setConnection(false, "DATA STALE");
