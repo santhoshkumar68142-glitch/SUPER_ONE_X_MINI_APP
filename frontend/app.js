@@ -617,17 +617,41 @@ function getTimingState() {
     feedStatus:state.provider==="binance"&&state.connected?"LIVE":"SNAPSHOT",direction:"WAIT",score:0
   })||{phase:"NO_DATA",remainingSeconds:null,elapsedSeconds:null};
   const entry=result.phase==="ENTRY_WINDOW"?"0-5 SEC":result.phase==="CHECKPOINT"?"PREPARE":result.phase==="FINAL_CHECK"?"NEXT OPEN":"WAIT";
-  return {remaining:result.remainingSeconds,elapsed:result.elapsedSeconds,phase:result.phase,entry,candleEnd,timing:result};
+  return {remaining:result.remainingSeconds,untilStart:result.untilStartSeconds,elapsed:result.elapsedSeconds,phase:result.phase,entry,candleEnd,timing:result};
 }
 function updatePreCandleDisplay(analysis = analyseCandles()) {
   const timing = getTimingState();
 
-  if (timing.remaining === null) return;
+  if (timing.phase === "NO_DATA") {
+    setText("preCandleCheckpoint", "NO DATA");
+    setText("preCandleStatus", "WAIT");
+    setText("preCandleNote", "Waiting for a valid candle timestamp and duration.");
+    setText("candleCountdown", "--:--");
+    setText("entryWindow", "WAIT");
+    return;
+  }
 
-  setText("nextCandleTime", formatTime(timing.candleEnd));
+  const countdownSeconds = timing.phase === "PREPARING" ? timing.untilStart : timing.remaining;
+  const displayTime = timing.phase === "PREPARING"
+    ? state.candles[state.candles.length - 1]?.time * 1000
+    : timing.candleEnd;
+  if (Number.isFinite(displayTime)) setText("nextCandleTime", formatTime(displayTime));
 
-  const minutes = Math.floor(timing.remaining / 60);
-  const seconds = timing.remaining % 60;
+  if (countdownSeconds === null || !Number.isFinite(countdownSeconds)) {
+    setText("candleCountdown", "--:--");
+  } else {
+    const minutes = Math.floor(countdownSeconds / 60);
+    const seconds = countdownSeconds % 60;
+    setText("candleCountdown", String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0"));
+  }
+
+  if (timing.phase === "PREPARING") {
+    setText("preCandleCheckpoint", "NEXT CANDLE");
+    setText("preCandleStatus", "PREPARING");
+    setText("preCandleNote", "Next candle opens in " + timing.untilStart + " seconds. No early entry window is active.");
+    setText("entryWindow", "WAIT");
+    return;
+  }
 
   setText(
     "candleCountdown",
