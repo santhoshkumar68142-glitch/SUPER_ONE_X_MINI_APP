@@ -27,10 +27,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Run unit tests
+        run: npm test
+
       - name: Check JavaScript syntax
         run: |
           node --check frontend/app.js
           node --check frontend/data-providers.js
+          node --check frontend/scanner-engine.js
 
       - name: Build Telegram Mini App
         run: npm run build
