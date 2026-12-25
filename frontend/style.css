@@ -969,3 +969,26 @@ select:focus {
     font-size: 10px;
   }
 }
+
+/* MULTI-PAIR SCANNER CONTROLS */
+.primary-button {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #126b8a;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #12304a, #0d5264);
+  color: #e8faff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+.primary-button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+.scanner-result-row strong {
+  color: var(--text);
+}
+
