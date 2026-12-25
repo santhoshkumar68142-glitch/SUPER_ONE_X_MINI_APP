@@ -13,6 +13,36 @@ permissions:
   contents: read
 
 jobs:
+  broker-sdk-compatibility:
+    name: \${{ matrix.provider }} SDK compatibility (Python \${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - provider: quotex
+            python-version: '3.12'
+            requirements: backend/broker_feed/providers/requirements-quotex.txt
+            import-check: from pyquotex.stable_api import Quotex
+          - provider: pocket-option
+            python-version: '3.11'
+            requirements: backend/broker_feed/providers/requirements-pocket-option.txt
+            import-check: from pocket_trader import PocketOptionClient, Asset, FastCandleCollector
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: \${{ matrix.python-version }}
+      - name: Install gateway and pinned provider SDK
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/broker_feed/requirements.txt
+          pip install -r \${{ matrix.requirements }}
+      - name: Verify provider SDK imports
+        run: python -c "\${{ matrix.import-check }}"
+
   validate-and-build:
     runs-on: ubuntu-latest
     steps:
