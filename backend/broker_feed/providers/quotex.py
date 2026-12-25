@@ -21,6 +21,11 @@ class QuotexProvider(ReadOnlyBrokerProvider):
         self._catalogue: list[dict[str, Any]] = []
 
     async def connect(self) -> bool:
+        # This application is permanently demo-only. Require an explicit operator
+        # assertion before even constructing or connecting the broker client.
+        demo_setting = os.getenv("QX_IS_DEMO", "").strip().lower()
+        if demo_setting not in {"1", "true", "yes", "on"}:
+            raise RuntimeError("Quotex demo mode is mandatory; set QX_IS_DEMO=true and use DEMO credentials")
         if self.client is None:
             email = os.getenv("QX_EMAIL", "").strip()
             password = os.getenv("QX_PASSWORD", "").strip()
