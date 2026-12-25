@@ -609,16 +609,59 @@ function analyseCandles() {
 /* CHECKPOINT AND ENTRY TIMING */
 
 function getTimingState() {
-  const candle=state.candles[state.candles.length-1];
-  if(!candle)return {remaining:null,elapsed:null,phase:"NO_DATA",entry:"WAIT",candleEnd:null};
-  const candleStart=candle.time*1000,duration=getIntervalMilliseconds(),candleEnd=candleStart+duration;
-  const result=window.SUPER_ONE_ENTRY_TIMING?.evaluate({
-    candleStartMs:candleStart,nowMs:Date.now(),durationMs:duration,expirySeconds:state.expirySeconds,
-    feedStatus:state.provider==="binance"&&state.connected?"LIVE":"SNAPSHOT",direction:"WAIT",score:0
-  })||{phase:"NO_DATA",remainingSeconds:null,elapsedSeconds:null};
-  const entry=result.phase==="ENTRY_WINDOW"?"0-5 SEC":result.phase==="CHECKPOINT"?"PREPARE":result.phase==="FINAL_CHECK"?"NEXT OPEN":"WAIT";
-  return {remaining:result.remainingSeconds,untilStart:result.untilStartSeconds,elapsed:result.elapsedSeconds,phase:result.phase,entry,candleEnd,timing:result};
+  const candle = state.candles[state.candles.length - 1];
+  if (!candle || !Number.isFinite(candle.time)) {
+    return { remaining: null, elapsed: null, phase: "NO_DATA", entry: "WAIT", candleStart: null, candleEnd: null, timing: null };
+  }
+
+  const duration = getIntervalMilliseconds();
+  const now = Date.now();
+  const currentCandleStart = candle.time * 1000;
+  const waitingForNextCandle = candle.closed === true;
+  const candleStart = waitingForNextCandle ? currentCandleStart + duration : currentCandleStart;
+  const candleEnd = candleStart + duration;
+
+  // A closed candle is not proof that the next candle has arrived.
+  // Never open an entry window until the provider sends that new candle.
+  let result;
+  if (waitingForNextCandle && now >= candleStart) {
+    result = {
+      phase: "WAITING_FOR_CANDLE",
+      direction: "WAIT",
+      elapsedSeconds: null,
+      remainingSeconds: 0,
+      untilStartSeconds: null,
+      entryAllowed: false,
+      reason: "Waiting for the provider's first update for the new candle."
+    };
+  } else {
+    result = window.SUPER_ONE_ENTRY_TIMING?.evaluate({
+      candleStartMs: candleStart,
+      nowMs: now,
+      durationMs: duration,
+      expirySeconds: state.expirySeconds,
+      feedStatus: state.provider === "binance" && state.connected ? "LIVE" : "SNAPSHOT",
+      direction: "WAIT",
+      score: 0
+    }) || { phase: "NO_DATA", remainingSeconds: null, elapsedSeconds: null, untilStartSeconds: null };
+  }
+
+  const entry = result.phase === "ENTRY_WINDOW" ? "0-5 SEC"
+    : result.phase === "CHECKPOINT" ? "PREPARE"
+    : result.phase === "FINAL_CHECK" ? "NEXT OPEN" : "WAIT";
+
+  return {
+    remaining: result.remainingSeconds,
+    untilStart: result.untilStartSeconds,
+    elapsed: result.elapsedSeconds,
+    phase: result.phase,
+    entry,
+    candleStart,
+    candleEnd,
+    timing: result
+  };
 }
+
 function updatePreCandleDisplay(analysis = analyseCandles()) {
   const timing = getTimingState();
 
@@ -631,21 +674,21 @@ function updatePreCandleDisplay(analysis = analyseCandles()) {
     return;
   }
 
-  const countdownSeconds = timing.phase === "PREPARING" ? timing.untilStart : timing.remaining;
-  const displayTime = timing.phase === "PREPARING"
-    ? state.candles[state.candles.length - 1]?.time * 1000
-    : timing.candleEnd;
+  const preparing = timing.phase === "PREPARING";
+  const countdownSeconds = preparing ? timing.untilStart : timing.remaining;
+  const displayTime = timing.phase === "WAITING_FOR_CANDLE" ? timing.candleStart : timing.candleEnd;
   if (Number.isFinite(displayTime)) setText("nextCandleTime", formatTime(displayTime));
 
   if (countdownSeconds === null || !Number.isFinite(countdownSeconds)) {
     setText("candleCountdown", "--:--");
   } else {
-    const minutes = Math.floor(countdownSeconds / 60);
-    const seconds = countdownSeconds % 60;
+    const safeSeconds = Math.max(0, countdownSeconds);
+    const minutes = Math.floor(safeSeconds / 60);
+    const seconds = safeSeconds % 60;
     setText("candleCountdown", String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0"));
   }
 
-  if (timing.phase === "PREPARING") {
+  if (preparing) {
     setText("preCandleCheckpoint", "NEXT CANDLE");
     setText("preCandleStatus", "PREPARING");
     setText("preCandleNote", "Next candle opens in " + timing.untilStart + " seconds. No early entry window is active.");
@@ -653,46 +696,30 @@ function updatePreCandleDisplay(analysis = analyseCandles()) {
     return;
   }
 
-  setText(
-    "candleCountdown",
-    String(minutes).padStart(2, "0") +
-    ":" +
-    String(seconds).padStart(2, "0")
-  );
+  if (timing.phase === "WAITING_FOR_CANDLE") {
+    setText("preCandleCheckpoint", "WAITING FOR OPEN");
+    setText("preCandleStatus", "WAIT");
+    setText("preCandleNote", "The previous candle closed. Waiting for the provider to confirm the new candle before starting entry timing.");
+    setText("entryWindow", "WAIT");
+    return;
+  }
 
   if (timing.phase === "ENTRY_WINDOW") {
     setText("preCandleCheckpoint", "NEW CANDLE");
     setText("preCandleStatus", analysis.direction === "WAIT" ? "WAIT" : "ENTRY WINDOW");
-
-    setText(
-      "preCandleNote",
-      analysis.direction === "WAIT"
-        ? "New candle opened, but no directional setup is confirmed. Wait."
-        : "New candle has opened. The first 5 seconds are the defined entry observation window. Confirm your own platform price before acting."
-    );
-
+    setText("preCandleNote", analysis.direction === "WAIT"
+      ? "New candle opened, but no directional setup is confirmed. Wait."
+      : "New candle has opened. The first 5 seconds are the defined entry observation window. Confirm your own platform price before acting.");
   } else if (timing.phase === "FINAL_CHECK") {
     setText("preCandleCheckpoint", "FINAL CHECK");
     setText("preCandleStatus", "WAIT FOR OPEN");
-    setText(
-      "preCandleNote",
-      "Final review: do not treat the closing candle as the next candle. Wait for the next candle to open."
-    );
-
+    setText("preCandleNote", "Final review: do not treat the closing candle as the next candle. Wait for the next candle to open.");
   } else if (timing.phase === "CHECKPOINT") {
     setText("preCandleCheckpoint", "≤ 35 SEC");
     setText("preCandleStatus", analysis.direction === "WAIT" ? "WAIT" : "PRE-CHECK");
-    setText(
-      "preCandleNote",
-      analysis.direction === "WAIT"
-        ? "35-second checkpoint reached. Conditions are not aligned; remain on WAIT."
-        : "35-second checkpoint reached. A preliminary direction is available, but wait for the next candle opening before considering entry."
-    );
-
-  } else if (timing.phase === "PREPARING") {
-    setText("preCandleCheckpoint", "NEXT CANDLE");
-    setText("preCandleStatus", "PREPARING");
-    setText("preCandleNote", "Waiting for the next candle to open. No early entry window is active.");
+    setText("preCandleNote", analysis.direction === "WAIT"
+      ? "35-second checkpoint reached. Conditions are not aligned; remain on WAIT."
+      : "35-second checkpoint reached. A preliminary direction is available, but wait for the next candle opening before considering entry.");
   } else if (timing.phase === "EXPIRED") {
     setText("preCandleCheckpoint", "EXPIRED");
     setText("preCandleStatus", "WAIT");
@@ -700,40 +727,35 @@ function updatePreCandleDisplay(analysis = analyseCandles()) {
   } else {
     setText("preCandleCheckpoint", timing.remaining + " SEC");
     setText("preCandleStatus", "MONITORING");
-    setText(
-      "preCandleNote",
-      "Monitoring the live candle. The 35-second checkpoint has not started yet."
-    );
+    setText("preCandleNote", "Monitoring the live candle. The 35-second checkpoint has not started yet.");
   }
 
-  setText(
-    "entryWindow",
-    timing.phase === "ENTRY_WINDOW" && analysis.direction !== "WAIT"
-      ? "0-5 SEC"
-      : timing.phase === "CHECKPOINT" && analysis.direction !== "WAIT"
-        ? "NEXT OPEN"
-        : timing.phase === "FINAL_CHECK"
-          ? "WAIT OPEN"
-          : "WAIT"
+  setText("entryWindow",
+    timing.phase === "ENTRY_WINDOW" && analysis.direction !== "WAIT" ? "0-5 SEC"
+      : timing.phase === "CHECKPOINT" && analysis.direction !== "WAIT" ? "NEXT OPEN"
+      : timing.phase === "FINAL_CHECK" ? "WAIT OPEN" : "WAIT"
   );
 }
 
 function renderEntryTiming(analysis, timing) {
- const candle=state.candles[state.candles.length-1];
- const result=window.SUPER_ONE_ENTRY_TIMING?.evaluate({
-  candleStartMs:candle?candle.time*1000:NaN,
-  nowMs:Date.now(),durationMs:getIntervalMilliseconds(),
-  expirySeconds:state.expirySeconds,
-  feedStatus:state.provider==="binance"&&state.connected?"LIVE":"SNAPSHOT",
-  direction:analysis.direction,score:analysis.score
- });
- if(!result)return;
- setText("timingPhase",result.phase.replace("_"," "));
- setText("timingPhaseDetail",result.phase.replace("_"," "));
- setText("timingElapsed",result.elapsedSeconds===undefined?"-- SEC":result.elapsedSeconds+" SEC");
- setText("timingRemaining",result.remainingSeconds===null?"-- SEC":result.remainingSeconds+" SEC");
- setText("timingExpiry",state.expirySeconds/60+" MIN");
- setText("timingReason",result.reason);
+  const candle = state.candles[state.candles.length - 1];
+  const result = window.SUPER_ONE_ENTRY_TIMING?.evaluate({
+    candleStartMs: timing?.candleStart ?? NaN,
+    nowMs: Date.now(),
+    durationMs: getIntervalMilliseconds(),
+    expirySeconds: state.expirySeconds,
+    feedStatus: state.provider === "binance" && state.connected ? "LIVE" : "SNAPSHOT",
+    direction: analysis.direction,
+    score: analysis.score
+  }) || timing?.timing;
+  const finalResult = timing?.phase === "WAITING_FOR_CANDLE" ? timing.timing : result;
+  if (!finalResult) return;
+  setText("timingPhase", finalResult.phase.replaceAll("_", " "));
+  setText("timingPhaseDetail", finalResult.phase.replaceAll("_", " "));
+  setText("timingElapsed", finalResult.elapsedSeconds === undefined || finalResult.elapsedSeconds === null ? "-- SEC" : finalResult.elapsedSeconds + " SEC");
+  setText("timingRemaining", finalResult.remainingSeconds === null ? "-- SEC" : finalResult.remainingSeconds + " SEC");
+  setText("timingExpiry", state.expirySeconds / 60 + " MIN");
+  setText("timingReason", finalResult.reason);
 }
 
 function renderICTDiagnostics(candles) {
