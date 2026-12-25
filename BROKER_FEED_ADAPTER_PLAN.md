@@ -1,6 +1,6 @@
 # Broker Feed Adapter Plan — Open-Source Route
 
-Status: research completed; broker adapters are not yet implemented or verified.
+Status: read-only adapter foundations implemented; live broker feeds and terminal verification remain outstanding.
 
 ## Objective
 
@@ -33,9 +33,11 @@ An older Sudip-T/pocketoption-api wrapper was reviewed but is not selected as th
 
 The current Cloudflare Worker hosts the static Mini App and Telegram alert endpoint. It is not the correct runtime for Python libraries that need long-lived Socket.IO/WebSocket sessions. Add a separate Python feed gateway service:
 
-- backend/broker_feed/ — FastAPI service and provider adapters.
-- Quotex adapter — PyQuotex, read-only methods only.
-- Pocket Option adapter — Pocket Trader, read-only methods only.
+- backend/broker_feed/ — FastAPI service, lazy provider registry and normalized response contract.
+- Quotex adapter — pinned PyQuotex client, read-only catalogue and candle methods.
+- Pocket Option adapter — pinned Pocket Trader client, provider asset catalogue and tick-to-candle collection.
+- Candle normalizer rejects malformed OHLC, invalid timestamps, duplicates and timeframe misalignment.
+- Provider socket authentication does not mark a feed LIVE; the API deliberately returns NOT_VERIFIED until terminal comparison.
 - Common normalized contract — provider, broker, book, symbol, timeframe, OHLCV, source timestamp, received timestamp, closed flag, connection state and source freshness.
 - Frontend connects to the gateway over HTTPS/WebSocket. The gateway URL is configurable; broker credentials never reach the browser.
 - Existing Cloudflare Worker remains responsible for static hosting and Telegram alert delivery.
@@ -51,7 +53,7 @@ Maintain separate catalogues for each broker and book:
 - pocket_option_regular
 - pocket_option_otc
 
-Do not assume the same symbol ID or availability across brokers. Use each provider's returned instrument IDs and open/closed status. Never create a hardcoded fallback catalogue or infer OTC status solely from a symbol name.
+Do not assume the same symbol ID or availability across brokers. Use each provider's returned instrument IDs and open/closed status. Never create a hardcoded fallback catalogue or infer OTC status solely from a symbol name. Current adapters require an OTC-marked provider symbol plus corroborating provider display/extra metadata; ambiguous instruments are omitted.
 
 If the underlying library only returns an incomplete catalogue, show that exact limitation and do not claim full catalogue coverage.
 
@@ -59,7 +61,7 @@ If the underlying library only returns an incomplete catalogue, show that exact 
 
 Server-side environment variables only:
 
-- QUOTEX_EMAIL and QUOTEX_PASSWORD (or a supported session mechanism from the selected PyQuotex version).
+- QX_EMAIL and QX_PASSWORD (optional QX_SSID session token) for the current PyQuotex adapter.
 - PO_SESSION, PO_UID, PO_REGION, and PO_IS_DEMO.
 - BROKER_FEED_API_KEY to protect the gateway from public access.
 - ALLOWED_ORIGINS for the deployed Mini App origin.
@@ -82,16 +84,17 @@ A library README or a successful socket connection alone is not proof that the f
 ## Implementation sequence
 
 1. Build the FastAPI gateway contract, secret handling, health endpoint and tests.
-2. Implement Quotex read-only catalogue/candle/live adapter using PyQuotex.
-3. Implement Pocket Option read-only asset/candle/live adapter using Pocket Trader.
+2. Adapter modules are implemented and pinned to reviewed upstream commits; run mocked tests in CI.
+3. Complete provider runtime compatibility checks and isolate SDKs if dependency constraints conflict.
 4. Add normalized WebSocket delivery and stale-feed/reconnect protection.
-5. Connect the Mini App provider selector and broker-specific catalogue.
-6. Run automated tests and compare live data against demo terminals before enabling broker signal gates.
+5. Verify Pocket Option tick aggregation and Quotex candle freshness against demo terminals.
+6. Connect the Mini App provider selector and broker-specific catalogue.
+7. Run automated tests and compare live data against demo terminals before enabling broker signal gates.
 
 ## Current status
 
 - Quotex live binary feed: NOT VERIFIED.
 - Pocket Option live binary feed: NOT VERIFIED.
 - Regular + OTC catalogues: NOT VERIFIED.
-- Open-source integration route: IDENTIFIED; gateway implementation and terminal comparison remain outstanding.
+- Open-source integration route: IDENTIFIED; gateway and adapter foundations IMPLEMENTED; runtime compatibility and terminal comparison remain outstanding.
 - No broker order execution is implemented or planned.
