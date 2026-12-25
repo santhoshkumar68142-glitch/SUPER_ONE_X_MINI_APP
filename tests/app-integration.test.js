@@ -71,8 +71,8 @@ test("binary broker mode always clears stale crypto signals and displays WAIT un
 
 test("Mini App exposes only binary DEMO broker providers and market mode",()=>{
  const source=fs.readFileSync("frontend/index.html","utf8");
- const provider=source.match(/<select id="providerSelect">([\\s\\S]*?)<\\/select>/)?.[1]||"";
- const market=source.match(/<select id="marketType">([\\s\\S]*?)<\\/select>/)?.[1]||"";
+ const provider=source.split('<select id="providerSelect">')[1]?.split("</select>")[0]||"";
+ const market=source.split('<select id="marketType">')[1]?.split("</select>")[0]||"";
  assert.match(provider,/value="quotex"/);
  assert.match(provider,/value="pocket_option"/);
  assert.doesNotMatch(provider,/binance|coinbase/);
