@@ -110,6 +110,9 @@ class FakePocketEmit:
         assert payload["isDemo"] == 1
         await self.client.on.handlers["success_auth"](SimpleNamespace(id="ok"))
 
+    async def get_balance(self):
+        await self.client.on.handlers["update_balance"]({"isDemo": 1, "balance": 1000})
+
     async def get_assets(self):
         await self.client.on.handlers["update_assets"]([
             SimpleNamespace(id=1, asset="EURUSD", label="EUR/USD", type="currency", is_active=True),
@@ -236,6 +239,30 @@ async def test_pocket_adapter_rejects_malformed_collector_candle(monkeypatch):
     with pytest.raises(ValueError, match="Malformed OHLC"):
         await provider.get_candles("EURUSD", "1m", 10)
     await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_rejects_server_confirmed_live_account(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+
+    class LiveBalanceEmit(FakePocketEmit):
+        async def get_balance(self):
+            await self.client.on.handlers["update_balance"]({"isDemo": 0, "balance": 1000})
+
+    class LiveBalancePocket(FakePocket):
+        def __init__(self):
+            super().__init__()
+            self.emit = LiveBalanceEmit(self)
+
+    fake = LiveBalancePocket()
+    provider = PocketOptionProvider(client=fake, collector=object(), asset_factory=lambda x: x)
+    with pytest.raises(ConnectionError, match="did not confirm a DEMO account"):
+        await provider.connect()
+    assert fake.disconnected is True
+    assert provider.authenticated is False
+    assert provider.demo_confirmed is False
 
 
 @pytest.mark.asyncio
