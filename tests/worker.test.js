@@ -99,3 +99,17 @@ test("broker feed proxy blocks unknown routes and write methods", async () => {
  assert.equal(bad.status,404);
  assert.equal(post.status,405);
 });
+
+
+test("broker proxy routes each broker to its own isolated gateway and key", async () => {
+ const original=globalThis.fetch;let captured;
+ globalThis.fetch=async(url,options)=>{captured={url:String(url),key:options.headers["X-Broker-Feed-Key"]};return new Response(JSON.stringify({status:"NOT_VERIFIED"}),{status:200});};
+ try {
+  const env={...ENV,QUOTEX_FEED_GATEWAY_URL:"https://quotex-feed.example",QUOTEX_FEED_API_KEY:"qx-secret",POCKET_OPTION_FEED_GATEWAY_URL:"https://pocket-feed.example",POCKET_OPTION_FEED_API_KEY:"po-secret"};
+  const headers={Origin:ORIGIN,"X-Telegram-Init-Data":await signed()};
+  const q=await worker.fetch(new Request("https://worker.example.com/broker-feed/v1/catalogue/quotex/regular",{headers}),env);
+  assert.equal(q.status,200);assert.equal(captured.url,"https://quotex-feed.example/v1/catalogue/quotex/regular");assert.equal(captured.key,"qx-secret");
+  const p=await worker.fetch(new Request("https://worker.example.com/broker-feed/v1/catalogue/pocket_option/otc",{headers}),env);
+  assert.equal(p.status,200);assert.equal(captured.url,"https://pocket-feed.example/v1/catalogue/pocket_option/otc");assert.equal(captured.key,"po-secret");
+ } finally {globalThis.fetch=original;}
+});
