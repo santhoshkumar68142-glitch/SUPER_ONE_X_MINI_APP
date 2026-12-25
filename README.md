@@ -119,3 +119,8 @@ Optional broker dependencies are pinned separately under `backend/broker_feed/pr
 ### Secure broker-feed proxy
 
 The Cloudflare Worker includes a read-only `/broker-feed/*` proxy for the separate FastAPI gateway. Configure `BROKER_FEED_GATEWAY_URL` and `BROKER_FEED_API_KEY` as Worker-side settings/secrets in Cloudflare; the API key is never sent to the browser. The proxy requires a valid Telegram Mini App `initData`, an allowlisted Telegram user, an approved origin, GET-only methods and a strict route allowlist. It forwards only provider, catalogue and candle read routes. Until the gateway URL, server key and Telegram bot configuration are installed, broker requests intentionally return unavailable. The proxy does not make either broker feed LIVE or verified.
+
+
+## Broker catalogue and candle preview UI
+
+The Home page includes separate Quotex/Pocket Option selectors and independent Regular/OTC catalogue requests. The browser sends Telegram Mini App `initData` to the Cloudflare Worker; the gateway API key remains server-side. Only provider-returned instruments are displayed. A read-only candle preview can request provider-native candles for a selected returned symbol, but it is explicitly marked NOT VERIFIED and is not connected to the chart, scanner, paper tracker or CALL/PUT signal engine. The panel requires a deployed Worker, configured broker gateway URL/API key, Telegram bot token and allowlisted Telegram user. Missing configuration fails closed with an explanatory status.
