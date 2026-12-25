@@ -68,3 +68,18 @@ test("binary broker mode always clears stale crypto signals and displays WAIT un
   assert.ok(app.includes("demo-terminal prices, timing and feed freshness are independently verified"));
   assert.ok(app.includes('if (isBrokerProvider() || state.market !== "crypto") {\n    renderBrokerSignalsBlocked();'));
 });
+
+test("Mini App exposes only binary DEMO broker providers and market mode",()=>{
+ const source=fs.readFileSync("frontend/index.html","utf8");
+ const provider=source.match(/<select id="providerSelect">([\\s\\S]*?)<\\/select>/)?.[1]||"";
+ const market=source.match(/<select id="marketType">([\\s\\S]*?)<\\/select>/)?.[1]||"";
+ assert.match(provider,/value="quotex"/);
+ assert.match(provider,/value="pocket_option"/);
+ assert.doesNotMatch(provider,/binance|coinbase/);
+ assert.match(market,/value="binary"/);
+ assert.doesNotMatch(market,/crypto|forex|stocks|commodities|indices|otc/);
+});
+test("broker candle preview uses strict identity and OHLC validation",()=>{
+ const app=fs.readFileSync("frontend/app.js","utf8");
+ assert.match(app,/SUPER_ONE_BROKER_MARKET\?\.normalize\(result, \{ broker, book, symbol, timeframe \}\)/);
+});
