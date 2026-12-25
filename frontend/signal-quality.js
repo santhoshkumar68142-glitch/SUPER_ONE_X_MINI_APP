@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  function evaluate({analysis={},phase="MONITORING",feedStatus="STALE",feedAgeMs=Infinity,candleCount=0,minimumScore=60}={}) {
+  function evaluate({analysis={},phase="MONITORING",feedStatus="STALE",feedAgeMs=Infinity,candleCount=0,minimumScore=60,mtfConfirmed=false}={}) {
     const direction=["CALL","PUT"].includes(analysis.direction)?analysis.direction:"WAIT";
     const reasons=[];
     if(feedStatus!=="LIVE")reasons.push("Verified live stream is unavailable");
