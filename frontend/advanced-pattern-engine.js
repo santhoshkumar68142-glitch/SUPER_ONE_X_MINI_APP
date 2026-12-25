@@ -23,7 +23,7 @@
     if(last.high<prev.high&&last.low>prev.low)patterns.push("INSIDE BAR");
     if(last.close>last.open&&prev.close<prev.open&&last.close>=prev.open&&last.open<=prev.close)patterns.push("BULLISH ENGULFING");
     if(last.close<last.open&&prev.close>prev.open&&last.open>=prev.close&&last.close<=prev.open)patterns.push("BEARISH ENGULFING");
-    const middleBody=Math.abs(prev.close-prev.open), firstBody=Math.abs(before.close-before.open);
+    const middleBody=Math.abs(prev.close-prev.open);
     const middleRange=prev.high-prev.low;
     const middleSmall=middleRange>0&&middleBody/middleRange<=0.35;
     if(before.close<before.open&&middleSmall&&last.close>last.open&&last.close>(before.open+before.close)/2)patterns.push("MORNING STAR CANDIDATE");
