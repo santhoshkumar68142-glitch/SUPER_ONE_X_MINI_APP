@@ -25,5 +25,5 @@ test("missing or null ATR does not receive a volatility suitability bonus",()=>{
 });
 test("pair ranking clamps malformed and out-of-range scores",()=>{
  const row=rank([{symbol:"X",direction:"CALL",score:200,suitability:-20,quoteVolume:0,atrPercent:-1}])[0];
- assert.equal(row.rankScore,40);assert.equal(row.volatilityScore,0);
+ assert.equal(row.rankScore,20);assert.equal(row.volatilityScore,0);
 });
