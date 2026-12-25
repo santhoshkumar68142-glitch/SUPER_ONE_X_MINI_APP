@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.broker_feed.providers.validation import normalize_candle, validate_candles
+from backend.broker_feed.providers.validation import normalize_candle, validate_candles, validate_latest_candle_freshness
 from backend.broker_feed.providers.quotex import QuotexProvider
 from backend.broker_feed.providers.pocket_option import PocketOptionProvider
 
@@ -338,3 +338,28 @@ async def test_registry_invalidates_failed_provider_and_closes_session(monkeypat
     assert provider.closed is True
     assert "quotex" not in registry._providers
     assert registry.status("quotex") == "DISCONNECTED"
+
+
+def test_latest_broker_candle_freshness_accepts_current_candle():
+    now = 1_900_000_000_000
+    candle = {"timestamp": now - 30_000}
+    validate_latest_candle_freshness([candle], timeframe="1m", now_ms=now)
+
+
+def test_latest_broker_candle_freshness_rejects_stale_candle():
+    now = 1_900_000_000_000
+    candle = {"timestamp": now - 121_000}
+    with pytest.raises(ValueError, match="stale"):
+        validate_latest_candle_freshness([candle], timeframe="1m", now_ms=now)
+
+
+def test_latest_broker_candle_freshness_rejects_future_candle():
+    now = 1_900_000_000_000
+    candle = {"timestamp": now + 6_000}
+    with pytest.raises(ValueError, match="future"):
+        validate_latest_candle_freshness([candle], timeframe="1m", now_ms=now)
+
+
+def test_latest_broker_candle_freshness_rejects_empty_feed():
+    with pytest.raises(ValueError, match="No broker candles"):
+        validate_latest_candle_freshness([], timeframe="1m", now_ms=1_900_000_000_000)
