@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import tracker from "../frontend/paper-tracker.js";
+import fs from "node:fs";
+import vm from "node:vm";
+const context = { window: {} };
+vm.runInNewContext(fs.readFileSync("frontend/paper-tracker.js", "utf8"), context);
+const tracker = context.window.SUPER_ONE_PAPER_TRACKER;
 
 const candle = { time: 1000, open: 100, high: 102, low: 99, close: 101, closed: true };
 const valid = {
