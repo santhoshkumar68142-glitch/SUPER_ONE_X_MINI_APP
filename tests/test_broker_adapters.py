@@ -62,7 +62,8 @@ class FakeQuotex:
     async def get_instruments(self):
         regular = ["1001", "EURUSD", "EUR/USD", None, None, None, None, None, None, None, None, None, None, None, True]
         otc = ["1002", "EURUSD_otc", "EUR/USD OTC", None, None, None, None, None, None, None, None, None, None, None, True]
-        return [regular, otc]
+        inactive = ["1003", "GBPUSD", "GBP/USD", None, None, None, None, None, None, None, None, None, None, None, False]
+        return [regular, otc, inactive]
 
     async def get_candles(self, symbol, end_time, offset, period):
         return [{
@@ -112,6 +113,7 @@ class FakePocketEmit:
         await self.client.on.handlers["update_assets"]([
             SimpleNamespace(id=1, asset="EURUSD", label="EUR/USD", type="currency", is_active=True),
             SimpleNamespace(id=2, asset="EURUSD_otc", label="EUR/USD OTC", type="currency", is_active=True),
+            SimpleNamespace(id=3, asset="GBPUSD", label="GBP/USD", type="currency", is_active=False),
         ])
 
     async def subscribe_to_asset(self, asset):
@@ -140,13 +142,15 @@ async def test_pocket_option_uses_live_asset_metadata_and_history_only(monkeypat
     monkeypatch.setenv("PO_UID", "123")
     monkeypatch.setenv("PO_IS_DEMO", "true")
     fake = FakePocket()
-    class FakeCollector:
-        async def collect_candles(self, asset, timeframe, count, use_cache):
+    class FakeStorage:
+        async def get_built_candles(self, asset, timeframe, count):
             from datetime import datetime, timezone
             return [SimpleNamespace(
                 timestamp=datetime.fromtimestamp(1800000000, tz=timezone.utc),
                 open=1.1, high=1.2, low=1.0, close=1.15, volume=12,
             )]
+    class FakeCollector:
+        def __init__(self): self.storage = FakeStorage()
     provider = PocketOptionProvider(
         client=fake, collector=FakeCollector(), asset_factory=lambda value: value,
     )
@@ -186,28 +190,24 @@ def test_pocket_asset_enum_uses_provider_wire_value_for_otc_classification():
 
 
 @pytest.mark.asyncio
-async def test_pocket_collector_timeout_fails_closed(monkeypatch):
+async def test_pocket_collector_returns_available_history_without_waiting_for_full_window(monkeypatch):
     monkeypatch.setenv("PO_SESSION", "test-session")
     monkeypatch.setenv("PO_UID", "123")
     monkeypatch.setenv("PO_IS_DEMO", "true")
     fake = FakePocket()
-    class SlowCollector:
-        async def collect_candles(self, *args, **kwargs):
-            await asyncio.sleep(1)
+    class EmptyStorage:
+        async def get_built_candles(self, asset, timeframe, count):
             return []
+    class Collector:
+        def __init__(self): self.storage = EmptyStorage()
+        async def collect_candles(self, *args, **kwargs):
+            raise AssertionError("HTTP candle requests must not wait for a full history window")
     provider = PocketOptionProvider(
-        client=fake, collector=SlowCollector(), asset_factory=lambda value: value,
+        client=fake, collector=Collector(), asset_factory=lambda value: value,
     )
     await provider.connect()
     await provider.get_catalogue("regular")
-    with pytest.raises(TimeoutError, match="live ticks"):
-        # Keep the test fast while exercising the bounded collector path.
-        import backend.broker_feed.providers.pocket_option as module
-        original = module.asyncio.wait_for
-        async def short_wait(awaitable, timeout):
-            return await original(awaitable, timeout=0.001)
-        monkeypatch.setattr(module.asyncio, "wait_for", short_wait)
-        await provider.get_candles("EURUSD", "1m", 10)
+    assert await provider.get_candles("EURUSD", "1m", 10) == []
     await provider.close()
 
 
@@ -217,13 +217,15 @@ async def test_pocket_adapter_rejects_malformed_collector_candle(monkeypatch):
     monkeypatch.setenv("PO_UID", "123")
     monkeypatch.setenv("PO_IS_DEMO", "true")
     fake = FakePocket()
-    class BadCollector:
-        async def collect_candles(self, *args, **kwargs):
+    class BadStorage:
+        async def get_built_candles(self, asset, timeframe, count):
             from datetime import datetime, timezone
             return [SimpleNamespace(
                 timestamp=datetime.fromtimestamp(1800000000, tz=timezone.utc),
                 open=1.2, high=1.1, low=1.0, close=1.15, volume=1,
             )]
+    class BadCollector:
+        def __init__(self): self.storage = BadStorage()
     provider = PocketOptionProvider(
         client=fake, collector=BadCollector(), asset_factory=lambda value: value,
     )
