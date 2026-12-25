@@ -129,7 +129,11 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         if not callable(get_balance):
             await self.close()
             raise RuntimeError("Pocket Option SDK does not expose read-only demo-mode verification")
-        await get_balance()
+        try:
+            await get_balance()
+        except Exception:
+            await self.close()
+            raise
         try:
             await asyncio.wait_for(self._demo_event.wait(), timeout=15)
         except asyncio.TimeoutError as exc:
