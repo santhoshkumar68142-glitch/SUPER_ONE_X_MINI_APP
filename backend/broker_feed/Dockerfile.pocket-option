@@ -6,6 +6,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Provider SDK is pinned to a Git commit; install git before pip resolves it.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY backend/broker_feed/requirements-runtime.txt /tmp/requirements-runtime.txt
 COPY backend/broker_feed/providers/requirements-pocket-option.txt /tmp/requirements-provider.txt
 RUN python -m pip install --no-cache-dir --upgrade pip \
