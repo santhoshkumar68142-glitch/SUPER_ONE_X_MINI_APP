@@ -255,3 +255,8 @@ A provider is approved only when:
 - Timestamp accuracy is checked.
 - Failure handling is implemented.
 - The source is clearly identified in the app.
+
+
+Device alerts are opt-in and require browser notification permission. Signal alerts are gated to fresh Binance Spot WebSocket data and are not emitted from Coinbase REST snapshots. Alerts are research notices, not broker prices or trade instructions.
+
+Optional Cloudflare Worker exposes /health and protected /telegram-alert. Configure TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID and ALERT_API_KEY as secrets and ALLOWED_ORIGINS as a comma-separated variable. Never put ALERT_API_KEY in a public frontend bundle.
