@@ -313,7 +313,7 @@
   <div class="settings-row"><label>Selected market</label><p class="helper-text">Change the market and instrument from the Home page.</p></div>
   <div class="settings-row"><label>Timeframe</label><p class="helper-text">Choose 1M, 5M, 15M, 30M, 1H, 4H or 1D from the Home chart.</p></div>
   <div class="settings-row"><label>Signal rule</label><p class="helper-text">Rule-based trend and momentum analysis. WAIT is used when conditions are not confirmed.</p></div>
-  <div class="settings-row"><label>Entry checkpoint</label><p class="helper-text">Checkpoint timing will be configurable after its calculation is corrected and tested.</p></div>
+  <div class="settings-row"><label>Entry checkpoint</label><p class="helper-text">Pre-candle review begins at 35 seconds remaining; final review begins at 5 seconds remaining. Entry observation is limited to the first 5 seconds of a new candle.</p></div>
  </section>
  <section class="panel alert-panel">
   <div class="section-heading"><div><p class="eyebrow">NOTIFICATION CENTRE</p><h3>DEVICE SIGNAL ALERTS</h3></div><span id="alertStatus">DISABLED</span></div>
@@ -322,6 +322,13 @@
   <div class="alert-settings"><label for="alertToggle">Signal notifications</label><input type="checkbox" id="alertToggle"></div>
   <div class="alert-settings"><label for="soundToggle">Alert sound preference</label><input type="checkbox" id="soundToggle"></div>
   <label for="minimumScoreSelect">Minimum model score (not probability)</label><select id="minimumScoreSelect"><option value="55">55 / 100</option><option value="60" selected>60 / 100</option><option value="65">65 / 100</option><option value="70">70 / 100</option><option value="75">75 / 100</option><option value="80">80 / 100</option></select>
+ </section>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">TELEGRAM DELIVERY</p><h3>SECURE WORKER CONNECTION</h3></div><span id="telegramSettingsStatus">NOT CONFIGURED</span></div>
+  <label for="telegramWorkerUrl">Cloudflare Worker HTTPS base URL</label>
+  <input type="url" id="telegramWorkerUrl" inputmode="url" autocomplete="url" placeholder="https://your-worker.workers.dev">
+  <button type="button" class="secondary-button" id="saveTelegramWorkerUrlButton">SAVE WORKER URL</button>
+  <p class="helper-text">The URL is public and stored on this device. The Telegram bot token stays server-side. Configure the exact Mini App origin and allowed Telegram user IDs in Cloudflare before delivery can work.</p>
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">DATA PROVIDERS</p><h3>CONNECTION STATUS</h3></div></div>
