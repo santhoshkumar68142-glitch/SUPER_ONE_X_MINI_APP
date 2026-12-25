@@ -60,9 +60,9 @@ export default {
    const message=["SUPER ONE X · "+direction,"Instrument: "+symbol,"Timeframe: "+timeframe,"Expiry: "+expiry/60+"m","Model score: "+score+"/100","Research estimate only. Confirm broker feed independently."].join("\n");
    let sent;try{sent=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:message,disable_web_page_preview:true})});}catch{return json({ok:false,error:"Telegram transport unavailable"},502,cors);}
    if(!sent.ok)return json({ok:false,error:"Telegram delivery failed"},502,cors);
-   let result;try{result=await sent.json();}catch{result=null;}
-   if(result&&result.ok===false)return json({ok:false,error:"Telegram rejected the message"},502,cors);
-   return json({ok:true,sent:true},200,cors);
+   let result;try{result=await sent.json();}catch{return json({ok:false,error:"Telegram returned an invalid response"},502,cors);}
+   if(!result||result.ok!==true||!result.result||!Number.isSafeInteger(result.result.message_id))return json({ok:false,error:"Telegram rejected the message or returned an invalid delivery receipt"},502,cors);
+   return json({ok:true,sent:true,messageId:result.result.message_id},200,cors);
   }
   if (env.ASSETS && typeof env.ASSETS.fetch === "function") return env.ASSETS.fetch(request);
   return json({ok:false,error:"Not found"},404,cors);
