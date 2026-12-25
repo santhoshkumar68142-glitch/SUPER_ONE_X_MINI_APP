@@ -1035,3 +1035,21 @@ select:focus {
 .trade-win{color:var(--success,#35d39a)}
 .trade-loss{color:var(--danger,#ff647c)}
 .trade-draw{color:var(--muted)}
+
+/* PAPER HISTORY AND PERFORMANCE ANALYTICS */
+.history-filters{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.history-filters label{display:grid;gap:5px;color:var(--muted);font-size:10px}
+.history-filters label:last-child{grid-column:1/-1}
+.history-filters select,.history-filters input{width:100%;min-width:0;padding:9px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2,rgba(255,255,255,.035));color:var(--text);font:inherit}
+.history-record{padding:11px 4px;border-bottom:1px solid var(--border);display:grid;gap:5px}
+.history-record-top{display:flex;justify-content:space-between;gap:10px;font-size:11px}
+.history-record p,.history-record small{margin:0;color:var(--muted);font-size:10px;line-height:1.45}
+.history-result-win{color:var(--success,#35d39a)}
+.history-result-loss{color:var(--danger,#ff647c)}
+.history-result-draw{color:var(--warning,#ffc857)}
+.history-result-pending{color:var(--cyan,#39bfff)}
+.history-result-cancelled{color:var(--muted)}
+.paper-breakdown-row{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--border);font-size:10px}
+.paper-breakdown-row span{color:var(--muted)}
+.paper-breakdown-row b{text-align:right}
+.subsection-title{margin:16px 0 6px;font-size:10px;letter-spacing:.7px;color:var(--muted)}
