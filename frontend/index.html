@@ -123,12 +123,17 @@
 
 <!-- SCANNER PAGE -->
 <section class="page" id="page-scanner">
- <div class="page-heading"><p class="eyebrow">MARKET DISCOVERY</p><h2>Market Scanner</h2><p>Instrument suitability monitoring</p></div>
+ <div class="page-heading"><p class="eyebrow">MARKET DISCOVERY</p><h2>Market Scanner</h2><p>Multi-pair instrument suitability monitoring</p></div>
  <section class="panel scanner-panel">
-  <div class="section-heading"><div><p class="eyebrow">PAIR DISCOVERY</p><h3>PAIR SUITABILITY SCANNER</h3></div><span id="scannerStatus">STANDBY</span></div>
-  <div class="scanner-header"><span>INSTRUMENT</span><span>CONDITION</span><span>SUITABILITY</span></div>
-  <div id="scannerList"><p class="empty-state">Waiting for supported instruments and live market data.</p></div>
-  <p class="helper-text">This version analyses the selected instrument only. Multi-pair scanning requires additional provider testing.</p>
+  <div class="section-heading"><div><p class="eyebrow">PAIR DISCOVERY</p><h3>MULTI-PAIR SUITABILITY SCANNER</h3></div><span id="scannerStatus">STANDBY</span></div>
+  <div class="settings-row"><label for="scannerTimeframe">Scanner timeframe</label>
+   <select id="scannerTimeframe"><option value="1m">1 minute</option><option value="3m">3 minutes</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1d">1 day</option></select>
+  </div>
+  <button type="button" class="primary-button" id="scanNowButton">SCAN TOP SUPPORTED PAIRS</button>
+  <p class="helper-text" id="scannerMeta">Scanner uses Binance Spot USDT market data. It does not confirm Quotex/Pocket Option prices or OTC availability.</p>
+  <div class="scanner-header"><span>INSTRUMENT</span><span>BIAS</span><span>SUITABILITY</span></div>
+  <div id="scannerList"><p class="empty-state">Scanner will load after verified instruments are available.</p></div>
+  <p class="helper-text">CALL/PUT are directional research labels based on completed Binance Spot candles, not binary broker entry instructions or calibrated probabilities.</p>
  </section>
 </section>
 
@@ -194,6 +199,7 @@
  buttons.forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
 })();
 </script>
+<script src="scanner-engine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
