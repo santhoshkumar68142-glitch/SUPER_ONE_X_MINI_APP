@@ -1,0 +1,4 @@
+# Pocket Trader pinned to the reviewed immutable commit.
+# Upstream currently requires numpy<2 and pandas<2; validate the target Python
+# version in an isolated environment before deploying this provider.
+pocket-trader @ git+https://github.com/ALSHAWAFI/pocket-option-api.git@db1b94a15575e547a7653aca5b5d472d1ace4731
