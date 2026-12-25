@@ -4,8 +4,7 @@ Mobile-first Telegram Mini App for binary-market research and signal intelligenc
 
 ## Implemented modules
 
-- Binance Spot crypto market catalogue, REST candle history and WebSocket candle updates.
-- Coinbase Exchange product catalogue and REST candle snapshots. Coinbase is not labelled LIVE by this app.
+- Quotex DEMO and Pocket Option DEMO provider selection, with broker-native catalogues and read-only candle preview. Coinbase is not labelled LIVE by this app.
 - Live candle chart, OHLC display and candle countdown.
 - Rule-based CALL / PUT / WAIT analysis using completed candles.
 - Pre-advance next-candle direction model with transparent factor checks.
@@ -19,7 +18,7 @@ Mobile-first Telegram Mini App for binary-market research and signal intelligenc
 
 ## Data integrity
 
-Binance Spot and Coinbase Exchange prices are crypto spot reference data. They are not Quotex or Pocket Option broker quotes. Broker feeds are NOT VERIFIED. OTC, Forex, stocks, commodities and indices remain unavailable until exact provider-supported instruments and feeds are independently verified. No synthetic feed is displayed.
+The product UI is binary-broker-only: Quotex DEMO and Pocket Option DEMO. Broker feeds remain NOT VERIFIED until the selected demo account's terminal prices, timestamps and candle boundaries are independently compared. Public spot feeds are not broker quotes and are not used for binary signals. OTC is available only when the selected broker returns an active OTC instrument. No synthetic feed is displayed.
 
 Model scores are heuristic scores, not calibrated probabilities or guarantees. Backtests do not model broker payout, spread, slippage, execution latency or all real-world constraints. ICT/SMC outputs are candle-derived heuristics, not institutional order-flow data.
 
@@ -124,3 +123,8 @@ The Cloudflare Worker includes a read-only `/broker-feed/*` proxy for the separa
 ## Broker catalogue and candle preview UI
 
 The Home page includes separate Quotex/Pocket Option selectors and independent Regular/OTC catalogue requests. The browser sends Telegram Mini App `initData` to the Cloudflare Worker; the gateway API key remains server-side. Only provider-returned instruments are displayed. A read-only candle preview can request provider-native candles for a selected returned symbol, but it is explicitly marked NOT VERIFIED and is not connected to the chart, scanner, paper tracker or CALL/PUT signal engine. The panel requires a deployed Worker, configured broker gateway URL/API key, Telegram bot token and allowlisted Telegram user. Missing configuration fails closed with an explanatory status.
+
+
+## Binary DEMO-only operating mode
+
+The Mini App defaults to Quotex DEMO. Pocket Option DEMO is the only alternative provider. Market selection is restricted to Binary Broker Instruments. All directional output remains WAIT until the exact broker DEMO feed is independently checked against the matching broker terminal. The app does not place broker orders and must not be used with real-account credentials.
