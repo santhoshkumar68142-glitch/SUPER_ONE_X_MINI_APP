@@ -84,3 +84,19 @@ Set the deployed HTTPS Worker base URL in the `super-one-worker-url` meta tag in
 Quotex and Pocket Option do not expose a public developer API specification in the official documents reviewed. Independent vendors advertise read-only platform-specific data, but their free tiers do not provide the live streams needed for live entry alerts. OTCharts documents five instruments and 200 requests in its first month with no free live stream; OTCFeed documents a 15-minute delayed free tier. Neither vendor is affiliated with the brokers. No third-party broker feed is enabled as LIVE until keys, terms, catalogue, timestamp alignment and prices have been independently verified against the broker terminal.
 
 Sources: [Quotex Service Agreement](https://quotex.com/documents/en/Service_Agreement_QTX.pdf), [Pocket Option Public Offer](https://pocketoption.com/en/public-offer), [OTCharts Quotex](https://otcharts.com/quotex-api), [OTCharts Pocket Option](https://otcharts.com/pocket-option-api), [OTCFeed Pocket Option](https://otcfeed.com/pocket-option-api).
+
+
+## One-click Cloudflare deployment
+
+The manual GitHub Actions workflow builds and tests the app, then deploys both the static Mini App and Telegram Worker to one Cloudflare Worker origin using `wrangler.jsonc`.
+
+Before running **Deploy SUPER ONE X Telegram Mini App** from the Actions tab on the `development` branch, add these GitHub Actions repository secrets:
+- `CLOUDFLARE_API_TOKEN` — Cloudflare API token with Workers Scripts edit permission.
+- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
+- `TELEGRAM_BOT_TOKEN` — Telegram bot token.
+- `TELEGRAM_CHAT_ID` — destination chat ID.
+- `ALLOWED_TELEGRAM_USER_IDS` — comma-separated numeric Telegram user IDs permitted to receive alerts.
+
+The workflow uploads the Telegram values as encrypted Worker secrets; they are not written into the frontend build. The deployed app and Worker share the same `.workers.dev` origin, which the Worker accepts as same-origin. If the frontend is hosted on a separate domain, set `ALLOWED_ORIGINS` in Cloudflare to the exact HTTPS frontend origin.
+
+After a successful deployment, open the Worker URL ending in `.workers.dev`. The Settings page can save a Worker base URL on the device; the same-origin Worker URL is auto-detected. Configure the deployed Mini App as the Telegram bot's Mini App URL and test `/health` and an authenticated alert. Telegram bot setup, Cloudflare account secrets and the Telegram Mini App menu configuration must be supplied by the repository owner.
