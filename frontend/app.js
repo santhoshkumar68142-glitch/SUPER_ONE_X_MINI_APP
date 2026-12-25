@@ -822,14 +822,7 @@ function updateSignalAnalysis() {
   if (callBar) callBar.style.width = analysis.call + "%";
   if (putBar) putBar.style.width = analysis.put + "%";
 
-  setText(
-    "signalReason",
-    displayDirection === "WAIT"
-      ? (timing.phase === "MONITORING"
-        ? "Waiting for the pre-candle checkpoint or a confirmed setup. " + analysis.reason
-        : analysis.reason)
-      : analysis.reason
-  );
+  setText("signalReason", displayDirection === "WAIT" ? quality.reason : analysis.reason);
 
   setText("signalExpiry", state.expirySeconds / 60 + " MIN");
   setText("engineStatus", state.candles.length >= 40 ? "ANALYZING" : "WARMING UP");
@@ -837,9 +830,7 @@ function updateSignalAnalysis() {
 
   setText(
     "predictionNote",
-    "CALL/PUT values are rule-model scores, not measured win probabilities. RSI: " +
-    (analysis.rsi ?? "--") +
-    ". Scores are based on completed candles."
+    "Model scores are not measured win probabilities. " + quality.reason + " RSI: " + (rawAnalysis.rsi ?? "--") + ". Completed candles only."
   );
 
   updatePreCandleDisplay(analysis);
