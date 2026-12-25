@@ -269,6 +269,23 @@
     };
   }
 
+  async function analyseSymbolMultiTimeframe(symbol, timeframes = ["1m","5m","15m","1h","4h","1d"]) {
+    if (typeof symbol !== "string" || !/^[A-Z0-9]{5,20}$/.test(symbol)) throw new Error("Invalid Binance Spot symbol.");
+    const allowed = new Set(["1m","3m","5m","15m","30m","1h","2h","4h","1d"]);
+    if (!Array.isArray(timeframes) || !timeframes.length || timeframes.some(t => !allowed.has(t))) throw new Error("Unsupported timeframe.");
+    const details = await mapWithConcurrency(timeframes, REQUEST_CONCURRENCY, async timeframe => {
+      const url = new URL(REST_URL + "/api/v3/klines");
+      url.searchParams.set("symbol", symbol);
+      url.searchParams.set("interval", timeframe);
+      url.searchParams.set("limit", String(CANDLE_LIMIT));
+      const raw = await fetchJSON(url.toString());
+      if (!Array.isArray(raw)) throw new Error("Invalid candle response: " + timeframe);
+      const candles = raw.map(row => ({time:Math.floor(Number(row[0])/1000),open:Number(row[1]),high:Number(row[2]),low:Number(row[3]),close:Number(row[4]),volume:Number(row[5]),closeTime:Number(row[6])}));
+      return {timeframe,...analyseCandles(candles)};
+    });
+    return {symbol,...combineTimeframeResults(details),timeframes:details,source:"Binance Public Spot REST",dataStatus:"REST_SNAPSHOT",checkedAt:Date.now()};
+  }
+
   function combineTimeframeResults(timeframeResults) {
     const valid = timeframeResults.filter(item =>
       item && item.direction !== "UNAVAILABLE"
@@ -401,6 +418,7 @@
   const api = Object.freeze({
     scan,
     scanMultiTimeframe,
+    analyseSymbolMultiTimeframe,
     combineTimeframeResults,
     analyseCandles,
     calculateEMA,
