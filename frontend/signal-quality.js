@@ -2,16 +2,18 @@
 (() => {
   function evaluate({analysis={},phase="MONITORING",feedStatus="STALE",feedAgeMs=Infinity,candleCount=0,minimumScore=60,mtfConfirmed=false}={}) {
     const direction=["CALL","PUT"].includes(analysis.direction)?analysis.direction:"WAIT";
+    const score=Number(analysis.score);
+    const threshold=Number.isFinite(Number(minimumScore))?Math.min(100,Math.max(0,Number(minimumScore))):60;
     const reasons=[];
     if(feedStatus!=="LIVE")reasons.push("Verified live stream is unavailable");
-    if(!Number.isFinite(feedAgeMs)||feedAgeMs>15000)reasons.push("Market update is stale");
-    if(candleCount<40)reasons.push("Need at least 40 completed candles");
+    if(!Number.isFinite(feedAgeMs)||feedAgeMs<0||feedAgeMs>15000)reasons.push("Market update is stale or has an invalid timestamp");
+    if(!Number.isInteger(candleCount)||candleCount<50)reasons.push("Need at least 50 completed candles");
     if(!["CHECKPOINT","FINAL_CHECK","ENTRY_WINDOW"].includes(phase))reasons.push("Outside the pre-entry review window");
     if(mtfConfirmed!==true)reasons.push("Selected-pair multi-timeframe confirmation is missing or disagrees");
     if(direction==="WAIT")reasons.push("No directional setup");
-    if(Number(analysis.score)<minimumScore)reasons.push("Model score below minimum filter");
+    if(!Number.isFinite(score)||score<0||score>100||score<threshold)reasons.push("Model score is invalid or below the minimum filter");
     const approved=reasons.length===0;
-    return {approved,direction:approved?direction:"WAIT",score:approved?Number(analysis.score):0,reasons,reason:approved?"Quality gates passed; independently verify the broker quote.":reasons.join(". ")+ "."};
+    return {approved,direction:approved?direction:"WAIT",score:approved?score:0,minimumScore:threshold,reasons,reason:approved?"Quality gates passed; independently verify the broker quote.":reasons.join(". ")+ "."};
   }
   const api=Object.freeze({evaluate});
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
