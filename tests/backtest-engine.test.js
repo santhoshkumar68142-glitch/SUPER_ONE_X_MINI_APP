@@ -52,15 +52,15 @@ test("one-minute expiry settles on the next candle close", () => {
   assert.equal(result.totalSignals, 2);
   assert.equal(result.wins, 1);
   assert.equal(result.losses, 1);
-  assert.equal(result.trades[0].entryPrice, 100);
-  assert.equal(result.trades[0].exitPrice, 102);
+  assert.equal(result.trades.at(-1).entryPrice, 100);
+  assert.equal(result.trades.at(-1).exitPrice, 101);
 });
 
 test("two-minute expiry compares entry open with candle close two minutes later", () => {
   const candles = makeCandles(44);
-  candles[40] = { ...candles[40], open: 100, close: 101 };
-  candles[41] = { ...candles[41], open: 105, close: 106 };
-  candles[42] = { ...candles[42], open: 106, close: 99 };
+  candles[40] = { ...candles[40], open: 105, close: 106 };
+  candles[41] = { ...candles[41], open: 106, close: 99 };
+  candles[42] = { ...candles[42], open: 99, close: 100 };
   const result = backtest.run(candles, {
     expirySeconds: 120,
     timeframeSeconds: 60,
