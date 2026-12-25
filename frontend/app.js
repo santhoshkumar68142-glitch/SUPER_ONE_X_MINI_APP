@@ -609,42 +609,16 @@ function analyseCandles() {
 /* CHECKPOINT AND ENTRY TIMING */
 
 function getTimingState() {
-  const candle = state.candles[state.candles.length - 1];
-
-  if (!candle) {
-    return {
-      remaining: null,
-      elapsed: null,
-      phase: "NO_DATA",
-      entry: "WAIT"
-    };
-  }
-
-  const duration = getIntervalMilliseconds();
-  const candleStart = candle.time * 1000;
-  const candleEnd = candleStart + duration;
-
-  const now = Date.now();
-  const remaining = Math.max(0, Math.ceil((candleEnd - now) / 1000));
-  const elapsed = Math.max(0, Math.floor((now - candleStart) / 1000));
-
-  let phase = "MONITORING";
-  let entry = "WAIT";
-
-  if (elapsed <= CONFIG.ENTRY_WINDOW_SECONDS && elapsed >= 0) {
-    phase = "ENTRY_WINDOW";
-    entry = "0-5 SEC";
-  } else if (remaining <= CONFIG.FINAL_CHECK_SECONDS) {
-    phase = "FINAL_CHECK";
-    entry = "NEXT OPEN";
-  } else if (remaining <= CONFIG.CHECKPOINT_SECONDS) {
-    phase = "CHECKPOINT";
-    entry = "PREPARE";
-  }
-
-  return { remaining, elapsed, phase, entry, candleEnd };
+  const candle=state.candles[state.candles.length-1];
+  if(!candle)return {remaining:null,elapsed:null,phase:"NO_DATA",entry:"WAIT",candleEnd:null};
+  const candleStart=candle.time*1000,duration=getIntervalMilliseconds(),candleEnd=candleStart+duration;
+  const result=window.SUPER_ONE_ENTRY_TIMING?.evaluate({
+    candleStartMs:candleStart,nowMs:Date.now(),durationMs:duration,expirySeconds:state.expirySeconds,
+    feedStatus:state.provider==="binance"&&state.connected?"LIVE":"SNAPSHOT",direction:"WAIT",score:0
+  })||{phase:"NO_DATA",remainingSeconds:null,elapsedSeconds:null};
+  const entry=result.phase==="ENTRY_WINDOW"?"0-5 SEC":result.phase==="CHECKPOINT"?"PREPARE":result.phase==="FINAL_CHECK"?"NEXT OPEN":"WAIT";
+  return {remaining:result.remainingSeconds,elapsed:result.elapsedSeconds,phase:result.phase,entry,candleEnd,timing:result};
 }
-
 function updatePreCandleDisplay(analysis = analyseCandles()) {
   const timing = getTimingState();
 
@@ -691,6 +665,14 @@ function updatePreCandleDisplay(analysis = analyseCandles()) {
         : "35-second checkpoint reached. A preliminary direction is available, but wait for the next candle opening before considering entry."
     );
 
+  } else if (timing.phase === "PREPARING") {
+    setText("preCandleCheckpoint", "NEXT CANDLE");
+    setText("preCandleStatus", "PREPARING");
+    setText("preCandleNote", "Waiting for the next candle to open. No early entry window is active.");
+  } else if (timing.phase === "EXPIRED") {
+    setText("preCandleCheckpoint", "EXPIRED");
+    setText("preCandleStatus", "WAIT");
+    setText("preCandleNote", "The candle timing window expired. Waiting for fresh candle data.");
   } else {
     setText("preCandleCheckpoint", timing.remaining + " SEC");
     setText("preCandleStatus", "MONITORING");
@@ -784,7 +766,7 @@ function updateSignalAnalysis() {
   if (!state.connected) {
     displayDirection = "WAIT";
     description = "Waiting for live data";
-  } else if (timing.phase === "MONITORING") {
+  } else if (timing.phase === "MONITORING" || timing.phase === "PREPARING" || timing.phase === "EXPIRED" || timing.phase === "NO_DATA") {
     displayDirection = "WAIT";
     description = "Waiting for the 35-second checkpoint";
   } else if (analysis.direction === "WAIT") {
@@ -819,7 +801,7 @@ function updateSignalAnalysis() {
 
   setText(
     "signalProbability",
-    displayDirection === "WAIT" ? "--%" : analysis.score + "%"
+    displayDirection === "WAIT" ? "--/100" : analysis.score + "/100"
   );
 
   setText("callProbability", analysis.call + "%");
@@ -834,7 +816,7 @@ function updateSignalAnalysis() {
   setText("signalReason", displayDirection === "WAIT" ? quality.reason : analysis.reason);
 
   setText("signalExpiry", state.expirySeconds / 60 + " MIN");
-  setText("engineStatus", state.candles.length >= 40 ? "ANALYZING" : "WARMING UP");
+  setText("engineStatus", state.candles.filter(c => c.closed).length >= 50 ? "ANALYZING" : "WARMING UP");
   setText("signalEngineStatus", "RULE-BASED");
 
   setText(
