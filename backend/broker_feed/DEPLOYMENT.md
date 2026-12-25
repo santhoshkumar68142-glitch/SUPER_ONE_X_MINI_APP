@@ -38,7 +38,7 @@ The adapter requires `QX_IS_DEMO=true` before constructing the client and sets t
 - `PO_IS_DEMO=true` — mandatory; `false` is rejected
 - `PO_REGION=wss://demo-api-eu.po.market` — demo endpoint only
 
-The adapter rejects non-demo account mode and non-demo WebSocket hosts before opening a socket.
+The adapter rejects non-demo account mode and non-demo WebSocket hosts before opening a socket. After authentication it requests the read-only balance response and requires the provider's returned `isDemo=1` flag before treating the session as authenticated; a missing or live-mode response is rejected.
 
 ### Cloudflare Worker secrets / variables
 
