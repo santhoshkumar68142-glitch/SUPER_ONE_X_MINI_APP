@@ -77,8 +77,8 @@ test("two-minute expiry compares entry open with candle close two minutes later"
 
 test("five-minute chart supports five-minute expiry with exact close", () => {
   const candles = makeCandles(43, 300);
-  candles[41] = { ...candles[41], open: 200, close: 199 };
-  candles[42] = { ...candles[42], open: 199, close: 201 };
+  candles[40] = { ...candles[40], open: 200, close: 201 };
+  candles[41] = { ...candles[41], open: 201, close: 202 };
   const result = backtest.run(candles, {
     expirySeconds: 300,
     timeframeSeconds: 300,
