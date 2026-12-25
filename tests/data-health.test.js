@@ -7,7 +7,7 @@ const context = { window: {} };
 vm.runInNewContext(fs.readFileSync("frontend/data-health.js", "utf8"), context);
 const health = context.window.SUPER_ONE_DATA_HEALTH;
 const baseCandles = Array.from({length:4}, (_, i) => ({
-  time: 60000 * (i + 1), open:100, high:102, low:99, close:101,
+  time: 60 * (i + 1), open:100, high:102, low:99, close:101,
   volume:500, closed:true
 }));
 
