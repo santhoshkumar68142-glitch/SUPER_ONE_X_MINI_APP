@@ -1013,3 +1013,8 @@ select:focus {
 #page-ict .intel-grid strong{font-size:11px;line-height:1.4}
 #ictFvgList .settings-row{font-size:11px;color:var(--cyan)}
 #page-ict .panel{overflow:hidden}
+
+
+/* PRE-ADVANCE MODEL + ALERTS CENTRE */
+#page-alerts .scanner-result-row{grid-template-columns:1fr .8fr 1.2fr!important;align-items:center;font-size:10px;padding:12px 4px}
+#page-alerts .scanner-result-row span{overflow-wrap:anywhere}
