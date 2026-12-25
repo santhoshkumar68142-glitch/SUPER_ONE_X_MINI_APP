@@ -35,6 +35,8 @@ class ProviderRegistry:
         return False
 
     def status(self, broker: str) -> str:
+        if broker in self._locks and self.enabled_provider not in {"all", broker}:
+            return "DISCONNECTED"
         return self._states.get(broker, "NOT_VERIFIED")
 
     async def get(self, broker: str) -> Any | None:
