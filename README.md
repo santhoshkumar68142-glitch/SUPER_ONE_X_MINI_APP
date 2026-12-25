@@ -51,3 +51,11 @@ Selected-pair MTF confirmation is refreshed automatically after instrument selec
 - Entry timing rejects future candle starts and expired candle windows; the entry observation window is strictly the first five seconds.
 - Binary expiry is restricted to 1, 2, 3, 5 or 10 minutes. Chart timeframe remains separate.
 - CALL/PUT model scores are confluence scores out of 100, not calibrated probabilities.
+
+
+## Advanced price-action diagnostics
+
+- Completed-candle engulfing, doji, pin-bar and inside-bar pattern labels.
+- ATR-tolerant support/resistance zones with simple touch counts.
+- Breakout candidates require a close outside the prior 20-candle range; volume and candle-close position strengthen the candidate label. Wick reversals are labelled possible fakeouts.
+- Price-action score is a heuristic ranking component only. A breakout is not confirmed by a later retest in this release, and these diagnostics never override live-feed, signal-quality or MTF gates.
