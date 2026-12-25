@@ -72,7 +72,7 @@
   function process(detail = {}) {
     const {
       direction, phase, symbol, timeframe, score, feedStatus,
-      feedAgeMs, candleCount, mtfConfirmed, candleTime
+      feedAgeMs, candleCount, mtfConfirmed, candleTime, expirySeconds
     } = detail;
     const numericScore = Number(score);
     const configuredThreshold = Number(settings.minimumScore);
@@ -121,6 +121,7 @@
       feedStatus, feedAgeMs, candleCount, mtfConfirmed, candleTime
     });
     notify("SUPER ONE X · " + direction, body);
+    deliverTelegram({ direction, symbol, timeframe, expirySeconds, score: numericScore });
     return true;
   }
 
