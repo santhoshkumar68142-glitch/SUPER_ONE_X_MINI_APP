@@ -207,6 +207,11 @@
   <div class="settings-row"><label for="strategyExpiry">Binary expiry</label><select id="strategyExpiry"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
   <p class="helper-text">Chart timeframe follows the Home chart selection. The selected expiry must be evenly divisible by that timeframe.</p>
   <button type="button" class="primary-button" id="runStrategyButton">COMPARE STRATEGIES</button>
+  <div class="section-heading"><div><p class="eyebrow">EXPIRY OPTIMIZER</p><h3>CHRONOLOGICAL EXPIRY SELECTION</h3></div><span id="expiryOptimizationStatus">NOT RUN</span></div>
+  <p class="helper-text">Selects a strategy and expiry using earlier candles, then checks only the later holdout period. It does not optimize intrabar entry delay because the current feed supplies OHLC candles, not broker ticks.</p>
+  <button type="button" class="secondary-button" id="runExpiryOptimizationButton">OPTIMIZE EXPIRY · OUT-OF-SAMPLE CHECK</button>
+  <p class="helper-text" id="expiryOptimizationSummary">No expiry optimization has been run.</p>
+  <div id="expiryOptimizationResults"><p class="empty-state">The optimizer will show the training selection and later holdout results here.</p></div>
   <p class="helper-text" id="strategyNote">Entry is the next candle open; result is measured at the exact selected binary expiry candle close. This is a historical candle simulation, not a broker payout simulation.</p>
   <div id="strategyResults"><p class="empty-state">Run a comparison to evaluate trend, momentum and breakout rule sets.</p></div>
  </section>
