@@ -26,6 +26,47 @@ def _enum_text(value: Any) -> str:
     return str(getattr(value, "value", value)).strip()
 
 
+def _normalize_history_candle(
+    raw: Any, *, broker: str, book: str, symbol: str, timeframe: str,
+) -> dict[str, Any]:
+    """Accept only an unambiguous valid OHLC ordering from native history arrays.
+
+    SDK documentation examples use time/open/high/low/close, while some
+    compatible feeds use time/open/close/high/low. Validate both instead
+    of silently assigning incorrect prices.
+    """
+    if not isinstance(raw, (list, tuple)) or len(raw) < 5:
+        return normalize_candle(
+            raw, broker=broker, book=book, symbol=symbol, timeframe=timeframe,
+        )
+
+    timestamp, opened = raw[0], raw[1]
+    volume = raw[5] if len(raw) > 5 else 0
+    candidates = (
+        {"timestamp": timestamp, "open": opened, "close": raw[2],
+         "high": raw[3], "low": raw[4], "volume": volume},
+        {"timestamp": timestamp, "open": opened, "high": raw[2],
+         "low": raw[3], "close": raw[4], "volume": volume},
+    )
+    valid: list[dict[str, Any]] = []
+    for candidate in candidates:
+        try:
+            valid.append(normalize_candle(
+                candidate, broker=broker, book=book, symbol=symbol,
+                timeframe=timeframe,
+            ))
+        except (TypeError, ValueError, OverflowError):
+            continue
+
+    if not valid:
+        raise ValueError("Pocket Option history array has no valid OHLC ordering")
+    if len(valid) == 2:
+        comparable = ("timestamp", "open", "high", "low", "close", "volume")
+        if any(valid[0][key] != valid[1][key] for key in comparable):
+            raise ValueError("Pocket Option history array has ambiguous OHLC ordering")
+    return valid[0]
+
+
 class PocketOptionProvider(ReadOnlyBrokerProvider):
     broker = "pocket_option"
 
@@ -263,7 +304,7 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
                     "close": _value(candle, "close", _value(candle, "c")),
                     "volume": _value(candle, "volume", _value(candle, "ticks", 0)),
                 }
-            normalized = normalize_candle(
+            normalized = _normalize_history_candle(
                 raw_candle, broker=self.broker, book=item["book"],
                 symbol=symbol, timeframe=timeframe,
             )
