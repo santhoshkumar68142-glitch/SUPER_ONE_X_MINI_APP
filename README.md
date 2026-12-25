@@ -100,3 +100,14 @@ Add these GitHub Actions repository secrets, then set the repository Actions var
 The workflow uploads the Telegram values as encrypted Worker secrets; they are not written into the frontend build. The deployed app and Worker share the same `.workers.dev` origin, which the Worker accepts as same-origin. If the frontend is hosted on a separate domain, set `ALLOWED_ORIGINS` in Cloudflare to the exact HTTPS frontend origin.
 
 After a successful deployment, open the Worker URL ending in `.workers.dev`. The Settings page can save a Worker base URL on the device; the same-origin Worker URL is auto-detected. Configure the deployed Mini App as the Telegram bot's Mini App URL and test `/health` and an authenticated alert. Telegram bot setup, Cloudflare account secrets and the Telegram Mini App menu configuration must be supplied by the repository owner.
+
+
+### Telegram bot menu setup after deployment
+
+1. Open `@BotFather` and choose the existing bot.
+2. Use `/setdomain` and register the deployed `.workers.dev` hostname when prompted.
+3. Open Bot Settings → Menu Button → Configure Menu Button and set the button URL to the deployed Worker root URL.
+4. Open the Mini App from Telegram and confirm it expands, then check `/health`.
+5. Add your numeric Telegram user ID to `ALLOWED_TELEGRAM_USER_IDS`; only allowlisted IDs can receive Telegram alerts.
+
+Never paste the bot token into the frontend, a public repository file, or this chat. Add it only as the protected GitHub Actions secret so the deployment workflow can upload it to Cloudflare.
