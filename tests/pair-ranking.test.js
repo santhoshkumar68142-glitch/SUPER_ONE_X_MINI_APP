@@ -16,3 +16,14 @@ test("advanced price-action score contributes only when diagnostics are ready",(
 test("opposing advanced direction penalizes a pair instead of boosting it",()=>{const base={symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000};const plain=rank([base])[0];const opposed=rank([{...base,advancedIntel:{ready:true,score:100,direction:"PUT"}}])[0];assert.ok(opposed.rankScore<plain.rankScore);});
 test("aligned advanced direction contributes a ranking bonus",()=>{const base={symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000};const plain=rank([base])[0];const aligned=rank([{...base,advancedIntel:{ready:true,score:100,direction:"CALL"}}])[0];assert.ok(aligned.rankScore>plain.rankScore);});
 test("WAIT pairs always remain below actionable directional research rows",()=>{const rows=rank([{symbol:"WAIT",direction:"WAIT",score:0,suitability:0,quoteVolume:9e9,atrPercent:.5},{symbol:"CALL",direction:"CALL",score:50,suitability:50,quoteVolume:1000000}]);assert.equal(rows.at(-1).symbol,"WAIT");assert.equal(rows.at(-1).rankScore,0);});
+
+test("missing or null ATR does not receive a volatility suitability bonus",()=>{
+ const missing=rank([{symbol:"M",direction:"CALL",score:60,suitability:60,quoteVolume:1e6}])[0];
+ const explicitNull=rank([{symbol:"N",direction:"CALL",score:60,suitability:60,quoteVolume:1e6,atrPercent:null}])[0];
+ const known=rank([{symbol:"K",direction:"CALL",score:60,suitability:60,quoteVolume:1e6,atrPercent:.5}])[0];
+ assert.equal(missing.volatilityScore,0);assert.equal(explicitNull.volatilityScore,0);assert.equal(known.volatilityScore,100);
+});
+test("pair ranking clamps malformed and out-of-range scores",()=>{
+ const row=rank([{symbol:"X",direction:"CALL",score:200,suitability:-20,quoteVolume:0,atrPercent:-1}])[0];
+ assert.equal(row.rankScore,40);assert.equal(row.volatilityScore,0);
+});
