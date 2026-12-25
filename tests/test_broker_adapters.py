@@ -243,6 +243,7 @@ async def test_pocket_adapter_rejects_malformed_collector_candle(monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.asyncio
 async def test_pocket_option_closes_socket_when_demo_verification_request_fails(monkeypatch):
     monkeypatch.setenv("PO_SESSION", "test-session")
     monkeypatch.setenv("PO_UID", "123")
@@ -266,6 +267,7 @@ async def test_pocket_option_closes_socket_when_demo_verification_request_fails(
     assert provider.demo_confirmed is False
 
 
+@pytest.mark.asyncio
 async def test_pocket_option_rejects_server_confirmed_live_account(monkeypatch):
     monkeypatch.setenv("PO_SESSION", "test-session")
     monkeypatch.setenv("PO_UID", "123")
