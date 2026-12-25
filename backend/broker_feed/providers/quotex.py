@@ -69,7 +69,7 @@ class QuotexProvider(ReadOnlyBrokerProvider):
                 "book": actual_book, "active": bool(item[14]),
                 "source": "quotex_instrument_record",
             })
-        self._catalogue = rows
+        self._catalogue = [item for item in self._catalogue if item["book"] != book] + rows
         return rows
 
     async def get_candles(self, symbol: str, timeframe: str, limit: int) -> list[dict[str, Any]]:
