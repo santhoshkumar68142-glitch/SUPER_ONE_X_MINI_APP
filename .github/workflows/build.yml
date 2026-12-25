@@ -23,10 +23,12 @@ jobs:
           - provider: quotex
             python-version: '3.12'
             requirements: backend/broker_feed/providers/requirements-quotex.txt
+            dockerfile: backend/broker_feed/Dockerfile.quotex
             import-check: from pyquotex.stable_api import Quotex
           - provider: pocket-option
             python-version: '3.11'
             requirements: backend/broker_feed/providers/requirements-pocket-option.txt
+            dockerfile: backend/broker_feed/Dockerfile.pocket-option
             import-check: from pocket_trader import PocketOptionClient, Asset, FastCandleCollector
     steps:
       - name: Checkout repository
@@ -43,7 +45,7 @@ jobs:
       - name: Verify provider SDK imports
         run: python -c "${{ matrix.import-check }}"
       - name: Build isolated provider container
-        run: docker build -f backend/broker_feed/Dockerfile.${{ matrix.provider == 'quotex' && 'quotex' || 'pocket-option' }} -t super-one-${{ matrix.provider }} .
+        run: docker build -f ${{ matrix.dockerfile }} -t super-one-${{ matrix.provider }} .
 
   validate-and-build:
     runs-on: ubuntu-latest
