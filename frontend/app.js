@@ -1350,7 +1350,8 @@ function renderBacktestResults(result) {
   );
   setText(
     "backtestNote",
-    result.candlesTested + " completed candles tested. " + result.note
+    result.candlesTested + " completed candles · " +
+      (result.expirySeconds / 60) + "-minute expiry · " + result.note
   );
   setText("backtestStatus", "BACKTEST COMPLETE");
 
@@ -1394,31 +1395,45 @@ function renderBacktestResults(result) {
 }
 
 async function runHistoricalBacktest() {
-  const button=$("runBacktestButton");
-  const timeframe=$("backtestTimeframe")?.value||"1m";
-  if(state.backtestBusy)return;
-  if(state.provider!=="binance"||state.market!=="crypto"||!state.symbol){
-    setText("backtestStatus","SOURCE UNAVAILABLE");
-    setText("backtestNote","Backtesting currently uses Binance Spot historical candles only.");
+  const button = $("runBacktestButton");
+  const timeframe = $("backtestTimeframe")?.value || "1m";
+  const expirySeconds = Number($("backtestExpiry")?.value || 60);
+  const timeframeSeconds = Math.floor((INTERVALS[timeframe]?.milliseconds || 0) / 1000);
+  if (state.backtestBusy) return;
+  if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
+    setText("backtestStatus", "SOURCE UNAVAILABLE");
+    setText("backtestNote", "Backtesting currently uses Binance Spot historical candles only.");
     return;
   }
-  if(!window.SUPER_ONE_BACKTEST||!window.SUPER_ONE_SCANNER){
-    setText("backtestStatus","ENGINE ERROR");setText("backtestNote","Backtest or analysis engine did not load.");return;
+  if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_SCANNER) {
+    setText("backtestStatus", "ENGINE ERROR");
+    setText("backtestNote", "Backtest or analysis engine did not load.");
+    return;
   }
-  state.backtestBusy=true;
-  if(button){button.disabled=true;button.textContent="TESTING HISTORICAL CANDLES...";}
-  setText("backtestStatus","RUNNING");
-  setText("backtestAsset","Instrument: "+state.symbol+" · Timeframe: "+timeframe.toUpperCase());
-  try{
-    const candles=await window.SUPER_ONE_PROVIDERS.Binance.getCandles(state.symbol,timeframe,500);
-    const normalized=candles.map(c=>({...c,closeTime:c.timestamp+INTERVALS[timeframe].milliseconds-1,closed:c.timestamp+INTERVALS[timeframe].milliseconds<=Date.now()}));
-    const result=window.SUPER_ONE_BACKTEST.run(normalized);
+  state.backtestBusy = true;
+  if (button) { button.disabled = true; button.textContent = "TESTING HISTORICAL CANDLES..."; }
+  setText("backtestStatus", "RUNNING");
+  setText("backtestAsset", "Instrument: " + state.symbol + " · Timeframe: " +
+    timeframe.toUpperCase() + " · Expiry: " + (expirySeconds / 60) + " MIN");
+  try {
+    const candles = await window.SUPER_ONE_PROVIDERS.Binance.getCandles(state.symbol, timeframe, 500);
+    const duration = INTERVALS[timeframe].milliseconds;
+    const normalized = candles.map(c => ({
+      ...c,
+      closeTime: c.timestamp + duration - 1,
+      closed: c.timestamp + duration <= Date.now()
+    }));
+    const result = window.SUPER_ONE_BACKTEST.run(normalized, {
+      expirySeconds,
+      timeframeSeconds
+    });
     renderBacktestResults(result);
-  }catch(error){
-    setText("backtestStatus","BACKTEST ERROR");setText("backtestNote",error.message||"Historical data unavailable.");
-  }finally{
-    state.backtestBusy=false;
-    if(button){button.disabled=false;button.textContent="RUN HISTORICAL BACKTEST";}
+  } catch (error) {
+    setText("backtestStatus", "BACKTEST ERROR");
+    setText("backtestNote", error.message || "Historical data unavailable.");
+  } finally {
+    state.backtestBusy = false;
+    if (button) { button.disabled = false; button.textContent = "RUN HISTORICAL BACKTEST"; }
   }
 }
 
