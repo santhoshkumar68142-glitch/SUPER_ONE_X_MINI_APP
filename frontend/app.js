@@ -1081,7 +1081,7 @@ function renderBrokerSignalsBlocked() {
 }
 
 function updateSignalAnalysis() {
-  if (state.market !== "crypto") {
+  if (isBrokerProvider() || state.market !== "crypto") {
     renderBrokerSignalsBlocked();
     return;
   }
