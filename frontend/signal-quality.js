@@ -7,6 +7,7 @@
     if(!Number.isFinite(feedAgeMs)||feedAgeMs>15000)reasons.push("Market update is stale");
     if(candleCount<40)reasons.push("Need at least 40 completed candles");
     if(!["CHECKPOINT","FINAL_CHECK","ENTRY_WINDOW"].includes(phase))reasons.push("Outside the pre-entry review window");
+    if(mtfConfirmed!==true)reasons.push("Selected-pair multi-timeframe confirmation is missing or disagrees");
     if(direction==="WAIT")reasons.push("No directional setup");
     if(Number(analysis.score)<minimumScore)reasons.push("Model score below minimum filter");
     const approved=reasons.length===0;
