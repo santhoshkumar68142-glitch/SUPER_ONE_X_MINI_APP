@@ -42,6 +42,7 @@ const state = {
   market: "crypto",
   provider: "binance",
   snapshotTimer: null,
+  brokerPollTimer: null,
   symbol: CONFIG.DEFAULT_SYMBOL,
   interval: CONFIG.DEFAULT_INTERVAL,
   expirySeconds: 60,
@@ -247,6 +248,66 @@ function hideChartPlaceholder() {
   if (placeholder) placeholder.style.display = "none";
 }
 
+function isBrokerProvider(provider = state.provider) {
+  return provider === "quotex" || provider === "pocket_option";
+}
+
+function stopBrokerPolling() {
+  if (state.brokerPollTimer) clearInterval(state.brokerPollTimer);
+  state.brokerPollTimer = null;
+}
+
+function startBrokerPolling(symbol) {
+  stopBrokerPolling();
+  state.brokerPollTimer = setInterval(async () => {
+    if (!isBrokerProvider() || state.symbol !== symbol || state.loading) return;
+    await loadCandles();
+    setConnection(false, "BROKER DATA NOT VERIFIED");
+  }, 10000);
+}
+
+async function loadBrokerMarketCatalogue(requestId, broker) {
+  const selector = $("assetSelect");
+  const book = $("brokerBookSelect")?.value || "regular";
+  const client = window.SUPER_ONE_BROKER_FEED;
+  if (!client) { selector.innerHTML = '<option value="">Broker client unavailable</option>'; setConnection(false, "BROKER CLIENT UNAVAILABLE"); return; }
+  stopSocket(); stopBrokerPolling(); setConnection(false, "BROKER CATALOGUE CHECKING");
+  setText("brokerFeedStatus", "CHECKING");
+  try {
+    const result = await client.catalogue(broker, book);
+    if (requestId !== state.catalogueRequestNumber || broker !== state.provider) return;
+    const instruments = Array.isArray(result.instruments) ? result.instruments.filter(item => item && item.active === true && item.book === book && typeof item.symbol === "string" && item.symbol.length > 0) : [];
+    state.supportedSymbols = instruments.map(item => item.symbol);
+    selector.replaceChildren();
+    const brokerSelect = $("brokerInstrumentSelect"); if (brokerSelect) brokerSelect.replaceChildren();
+    for (const item of instruments) {
+      const option = document.createElement("option"); option.value = item.symbol; option.textContent = item.symbol + " · " + (item.label || book.toUpperCase()); selector.appendChild(option);
+      if (brokerSelect) brokerSelect.appendChild(option.cloneNode(true));
+    }
+    setText("activePairs", instruments.length); setText("brokerInstrumentCount", instruments.length);
+    setText("brokerFeedStatus", "NOT VERIFIED"); setText("brokerFeedMessage", result.message || "Provider catalogue received. Terminal comparison is still required.");
+    const list = $("brokerInstrumentList");
+    if (list) {
+      list.replaceChildren();
+      for (const item of instruments.slice(0,100)) { const row=document.createElement("div"); row.className="settings-row"; const name=document.createElement("strong"); name.textContent=item.symbol; const meta=document.createElement("span"); meta.textContent="PROVIDER RETURNED · NOT VERIFIED"; row.append(name,meta); list.appendChild(row); }
+    }
+    if (!instruments.length) {
+      selector.innerHTML='<option value="">No active provider instruments</option>'; if(list)list.textContent="No active provider instruments returned for this book.";
+      state.symbol=""; state.candles=[]; if(state.candleSeries)state.candleSeries.setData([]);
+      setText("signalDirection","WAIT"); setText("signalReason","No active provider instruments were returned."); setConnection(false,"BROKER DATA NOT VERIFIED"); showChartError("No active broker instruments returned for this book."); return;
+    }
+    const preferred=instruments.some(item=>item.symbol===state.symbol)?state.symbol:instruments[0].symbol;
+    state.symbol=preferred; selector.value=preferred; if(brokerSelect)brokerSelect.value=preferred;
+    setText("assetInfo",instruments.length+" active "+book+" instruments returned by "+broker+". Broker status remains NOT VERIFIED.");
+    await changeInstrument(preferred);
+  } catch(error) {
+    if(requestId!==state.catalogueRequestNumber)return;
+    state.supportedSymbols=[]; selector.innerHTML='<option value="">Broker catalogue unavailable</option>';
+    setText("brokerFeedStatus",error.status===401?"AUTH REQUIRED":error.status===503?"NOT CONFIGURED":"UNAVAILABLE");
+    setText("brokerFeedMessage",error.message||"Broker catalogue unavailable."); setConnection(false,"BROKER DATA NOT VERIFIED"); showChartError(error.message||"Broker catalogue unavailable.");
+  }
+}
+
 /* VERIFIED MARKET CATALOGUE */
 
 async function loadMarketCatalogue() {
@@ -255,6 +316,10 @@ async function loadMarketCatalogue() {
   const requestId = ++state.catalogueRequestNumber;
   const providerId = state.provider;
   selector.innerHTML = '<option value="">Loading instruments...</option>';
+  if (isBrokerProvider(providerId)) {
+    await loadBrokerMarketCatalogue(requestId, providerId);
+    return;
+  }
   const api = window.SUPER_ONE_PROVIDERS;
   if (!api) {
     selector.innerHTML = '<option value="">Provider unavailable</option>';
@@ -315,6 +380,7 @@ function handleMarketChange() {
   const selector = $("marketType");
   if (!selector) return;
   state.market = selector.value;
+  if (state.market === "binary" && isBrokerProvider()) { loadMarketCatalogue(); return; }
   if (state.market !== "crypto") {
     stopSocket();
     if (state.snapshotTimer) clearInterval(state.snapshotTimer);
@@ -352,13 +418,39 @@ function normalizeKline(row) {
 }
 
 async function loadCandles() {
-  if (!state.symbol || state.market !== "crypto") return;
+  if (!state.symbol || (state.market !== "crypto" && !isBrokerProvider())) return;
   const requestId = ++state.requestNumber;
   const selectedSymbol = state.symbol;
   const selectedInterval = state.interval;
   const selectedProvider = state.provider;
   state.loading = true;
   try {
+    if (isBrokerProvider(selectedProvider)) {
+      const broker = selectedProvider;
+      const book = $("brokerBookSelect")?.value || "regular";
+      const result = await window.SUPER_ONE_BROKER_FEED.candles(broker, book, selectedSymbol, selectedInterval, CONFIG.HISTORY_LIMIT);
+      if (requestId !== state.requestNumber || selectedSymbol !== state.symbol || selectedInterval !== state.interval || selectedProvider !== state.provider) return;
+      const candles = window.SUPER_ONE_BROKER_MARKET?.normalize(result, {broker, book, symbol:selectedSymbol, timeframe:selectedInterval});
+      if (!Array.isArray(candles) || !candles.length) throw new Error("No validated broker candles returned yet. Wait for provider ticks or choose another instrument.");
+      state.candles = candles;
+      if (state.candleSeries) {
+        state.candleSeries.setData(candles.map(c => ({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
+        state.chart.timeScale().fitContent();
+      }
+      hideChartPlaceholder();
+      state.lastMessageTime = Date.now();
+      state.lastStreamMessageTime = null;
+      renderProviderHealth();
+      updateLatestCandle();
+      setConnection(false, "BROKER DATA NOT VERIFIED");
+      setText("engineStatus", "DATA RECEIVED · UNVERIFIED");
+      setText("signalEngineStatus", "SIGNALS BLOCKED");
+      setText("signalDirection", "WAIT");
+      setText("signalDescription", "Broker candles loaded for chart research only.");
+      setText("signalReason", "Broker terminal price comparison is incomplete. CALL/PUT generation remains disabled.");
+      setText("brokerCandlePreview", candles.length + " broker candles loaded into the main chart · " + broker + " · " + book + " · NOT VERIFIED.");
+      return;
+    }
     const providerApi = window.SUPER_ONE_PROVIDERS;
     if (!providerApi) throw new Error("Provider adapter unavailable.");
     const provider = selectedProvider === "coinbase" ? providerApi.Coinbase : providerApi.Binance;
@@ -1419,7 +1511,7 @@ function renderScannerResults(result) {
 async function runMarketScan() {
   if (state.provider !== "binance") {
     setText("scannerStatus", "SOURCE UNAVAILABLE");
-    setText("scannerMeta", "The current scanner is Binance Spot-only. Coinbase catalogue and chart snapshots are available, but Coinbase pair scanning is not yet implemented.");
+    setText("scannerMeta", isBrokerProvider() ? "Broker scanner is disabled until terminal price verification and broker-native ranking are implemented." : "The current scanner is Binance Spot-only. Coinbase catalogue and chart snapshots are available, but Coinbase pair scanning is not yet implemented.");
     return;
   }
   const original = window.SUPER_ONE_SCANNER;
@@ -1457,7 +1549,7 @@ async function runSelectedPairMTF() {
   if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
-    setText("selectedMtfDetail", "Selected-pair MTF confirmation requires Binance Spot data.");
+    setText("selectedMtfDetail", isBrokerProvider() ? "Broker MTF signal confirmation remains disabled until terminal price verification." : "Selected-pair MTF confirmation requires Binance Spot data.");
     updateSignalAnalysis();
     return;
   }
@@ -1906,6 +1998,7 @@ async function changeInstrument(symbol) {
   state.lastSignalCandleTime = null;
   state.lastMessageTime = null;
   stopSocket();
+  stopBrokerPolling();
   if (state.snapshotTimer) { clearInterval(state.snapshotTimer); state.snapshotTimer = null; }
   setText("chartAsset", symbol + " · " + state.interval);
   setText("currentPrice", "--");
@@ -1917,7 +2010,14 @@ async function changeInstrument(symbol) {
   setText("candleOpen", "--"); setText("candleHigh", "--"); setText("candleLow", "--"); setText("candleClose", "--");
   setConnection(false, "LOADING DATA");
   await loadCandles();
-  if (!state.candles.length || state.market !== "crypto") return;
+  if (!state.candles.length || (state.market !== "crypto" && !isBrokerProvider())) return;
+  if (isBrokerProvider()) {
+    setText("selectedMtfStatus", "BROKER DATA · UNVERIFIED");
+    setText("selectedMtfDetail", "Broker candles are displayed for research. Signals remain WAIT until terminal price comparison is completed.");
+    setConnection(false, "BROKER DATA NOT VERIFIED");
+    startBrokerPolling(symbol);
+    return;
+  }
   if (state.provider === "binance") {
     connectSocket();
     runSelectedPairMTF();
@@ -2120,6 +2220,13 @@ function setupEventListeners() {
   $("loadBrokerCandlesButton")?.addEventListener("click", loadBrokerCandlePreview);
   brokerLoadButton?.addEventListener("click", loadBrokerCatalogue);
   $("brokerProviderSelect")?.addEventListener("change", () => {
+    if(isBrokerProvider($("brokerProviderSelect").value)){
+      state.provider=$("brokerProviderSelect").value;
+      if(providerSelector)providerSelector.value=state.provider;
+      state.market="binary";
+      if(marketSelector)marketSelector.value="binary";
+      loadMarketCatalogue();
+    }
     setText("brokerFeedStatus", "NOT VERIFIED");
     setText("brokerInstrumentCount", "0");
     setText("brokerFeedMessage", "Load the selected broker's own provider catalogue. Regular and OTC are queried separately.");
@@ -2128,6 +2235,7 @@ function setupEventListeners() {
     setText("brokerCandlePreview", "Load a provider catalogue before requesting candles.");
   });
   $("brokerBookSelect")?.addEventListener("change", () => {
+    if(isBrokerProvider())loadMarketCatalogue();
     setText("brokerFeedStatus", "NOT VERIFIED");
     setText("brokerInstrumentCount", "0");
     setText("brokerFeedMessage", "Load the selected broker's own provider catalogue. No cross-market symbols are reused.");
@@ -2137,15 +2245,20 @@ function setupEventListeners() {
   const marketSelector=$("marketType");
   const assetSelector=$("assetSelect");
   if(providerSelector) providerSelector.addEventListener("change",()=>{
-    state.provider=providerSelector.value==="coinbase"?"coinbase":"binance";
+    state.provider=["quotex","pocket_option"].includes(providerSelector.value)?providerSelector.value:providerSelector.value==="coinbase"?"coinbase":"binance";
+    const brokerMode=isBrokerProvider();
+    state.market=brokerMode?"binary":"crypto";
+    if(marketSelector)marketSelector.value=state.market;
+    if(brokerMode&&$("brokerProviderSelect"))$("brokerProviderSelect").value=state.provider;
     stopSocket();
+    stopBrokerPolling();
     state.requestNumber++;
     state.candles=[];
     state.lastMessageTime=null;
     state.lastStreamMessageTime=null;
     state.streamConnectedAt=null;
     setConnection(false,"LOADING PROVIDER");
-    if(state.market==="crypto") loadMarketCatalogue();
+    if(state.market==="crypto"||state.market==="binary") loadMarketCatalogue();
   });
   if(marketSelector) marketSelector.addEventListener("change",handleMarketChange);
   if(assetSelector) assetSelector.addEventListener("change",()=>changeInstrument(assetSelector.value));
@@ -2181,6 +2294,10 @@ function setupEventListeners() {
     if($("soundToggle"))$("soundToggle").checked=saved.sound;
     if($("minimumScoreSelect"))$("minimumScoreSelect").value=String(saved.minimumScore);
     if($("providerSelect"))$("providerSelect").value=saved.provider;
+    state.provider=saved.provider;
+    state.market=isBrokerProvider(saved.provider)?"binary":"crypto";
+    if($("marketType"))$("marketType").value=state.market;
+    if(isBrokerProvider(saved.provider)&&$("brokerProviderSelect"))$("brokerProviderSelect").value=saved.provider;
     if($("binaryExpirySelect"))$("binaryExpirySelect").value=String(saved.expirySeconds||60);
     state.expirySeconds=saved.expirySeconds||60;
     $("alertToggle")?.addEventListener("change",e=>prefs.save({notifications:e.target.checked}));
