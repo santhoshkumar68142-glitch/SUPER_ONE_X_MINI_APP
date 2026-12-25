@@ -1,4 +1,2 @@
-# Optional, immutable upstream pins for the read-only broker adapters.
-# Install on a Python 3.12 runtime after reviewing each upstream project's dependencies.
-pyquotex @ git+https://github.com/cleitonleonel/pyquotex.git@a50a030b425937fec4595b1ff1c226e160c52943
-pocket-trader @ git+https://github.com/ALSHAWAFI/pocket-option-api.git@db1b94a15575e547a7653aca5b5d472d1ace4731
+# Broker clients are pinned separately because their Python dependency constraints differ.
+# Use requirements-quotex.txt or requirements-pocket-option.txt in an isolated runtime.
