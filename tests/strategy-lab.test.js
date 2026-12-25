@@ -50,7 +50,8 @@ test("5-minute candles support a 10-minute expiry",()=>{
 
 test("ranking is ordered by net units then hit rate and drawdown",()=>{
   const result=lab.compare(sample());
-  assert.equal(result.ranking.length,3);\n  result.ranking.forEach((item,index)=>assert.equal(item.rank,index+1));
+  assert.equal(result.ranking.length,3);
+  result.ranking.forEach((item,index)=>assert.equal(item.rank,index+1));
   for(let i=1;i<result.ranking.length;i++)assert.ok(result.ranking[i-1].netUnits>=result.ranking[i].netUnits);
 });
 
