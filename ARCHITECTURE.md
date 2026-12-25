@@ -262,3 +262,8 @@ The application is not considered ready until:
 16. Open-source broker feed gateway (planned)
 
 The browser Mini App must not connect directly with broker credentials. A separate Python FastAPI service will host the read-only PyQuotex (Quotex) and Pocket Trader (Pocket Option) adapters and expose a normalized broker feed contract over authenticated HTTPS/WebSocket. The existing Cloudflare Worker remains the static-app and Telegram-alert host. Provider-specific catalogues and symbols remain isolated by broker and regular/OTC book. No adapter may expose trade execution methods. Broker sources remain NOT VERIFIED until the acceptance gates in BROKER_FEED_ADAPTER_PLAN.md pass.
+
+
+## Binary-only signal data policy
+
+The Mini App selects only Quotex DEMO or Pocket Option DEMO as broker data sources. Public spot exchange feeds are not valid substitutes for broker prices and are excluded from binary signal generation. Catalogue and candle previews remain NOT_VERIFIED until terminal-side comparison establishes instrument identity, book, timestamp alignment, OHLC integrity, freshness and reconnect behavior. The signal engine must remain WAIT while this verification gate is closed.
