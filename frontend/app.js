@@ -55,7 +55,8 @@ const state = {
   requestNumber: 0,
   scannerTimer: null,
   scannerRequestNumber: 0,
-  scannerBusy: false
+  scannerBusy: false,
+  mtfBusy: false
 };
 
 const $ = (id) => document.getElementById(id);
@@ -1225,6 +1226,110 @@ function startScannerAutoRefresh() {
   }, 60000);
 }
 
+/* MULTI-TIMEFRAME CONSENSUS */
+
+function renderMultiTimeframeResults(result) {
+  const container = $("mtfList");
+  if (!container) return;
+
+  container.innerHTML = "";
+
+  result.rows.forEach(item => {
+    const row = document.createElement("div");
+    row.style.display = "grid";
+    row.style.gridTemplateColumns = "1.1fr .9fr .8fr";
+    row.style.alignItems = "center";
+    row.style.gap = "8px";
+    row.style.padding = "11px 5px";
+    row.style.borderBottom = "1px solid #1d2b43";
+    row.style.fontSize = "11px";
+
+    const symbol = document.createElement("strong");
+    symbol.textContent = item.symbol;
+
+    const direction = document.createElement("span");
+    direction.textContent = item.direction;
+    direction.style.color = item.direction === "CALL"
+      ? "#00e6a0"
+      : item.direction === "PUT"
+        ? "#ff496c"
+        : "#ffc857";
+
+    const agreement = document.createElement("span");
+    agreement.textContent = item.availableTimeframes
+      ? item.agreement + "% (" + item.alignedTimeframes.length + "/" + item.availableTimeframes + ")"
+      : "NO DATA";
+    agreement.style.textAlign = "right";
+
+    row.append(symbol, direction, agreement);
+    container.appendChild(row);
+
+    const details = document.createElement("p");
+    details.className = "helper-text";
+    details.style.margin = "0 5px 8px";
+    details.textContent = item.timeframes
+      .map(timeframe => timeframe.timeframe.toUpperCase() + ": " + timeframe.direction)
+      .join(" · ");
+    container.appendChild(details);
+  });
+
+  setText("mtfStatus", result.scanned + " PAIRS CHECKED");
+  setText(
+    "mtfMeta",
+    "Binance Spot snapshot · " + result.timeframes.map(value => value.toUpperCase()).join(", ") +
+    " · Updated " + new Date(result.scannedAt).toLocaleTimeString("en-IN", { hour12: false }) +
+    ". Consensus requires at least four aligned timeframes; not a binary broker feed."
+  );
+}
+
+async function runMultiTimeframeScan() {
+  const button = $("mtfScanButton");
+
+  if (state.mtfBusy) return;
+
+  if (
+    state.market !== "crypto" ||
+    !state.supportedSymbols.length ||
+    !window.SUPER_ONE_SCANNER
+  ) {
+    setText("mtfStatus", "SOURCE UNAVAILABLE");
+    setText("mtfMeta", "Verified Binance Spot instruments and scanner engine are required.");
+    return;
+  }
+
+  state.mtfBusy = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "ANALYSING TIMEFRAMES...";
+  }
+  setText("mtfStatus", "ANALYSING");
+
+  try {
+    const result = await window.SUPER_ONE_SCANNER.scanMultiTimeframe({
+      supportedSymbols: state.supportedSymbols,
+      limit: 6,
+      timeframes: ["1m", "5m", "15m", "1h", "4h", "1d"]
+    });
+    renderMultiTimeframeResults(result);
+
+  } catch (error) {
+    console.error("Multi-timeframe analysis error:", error);
+    setText("mtfStatus", "ANALYSIS ERROR");
+    setText("mtfMeta", error.message || "Multi-timeframe data unavailable.");
+    const container = $("mtfList");
+    if (container) {
+      container.innerHTML = '<p class="empty-state">No multi-timeframe results. Retry when provider data is available.</p>';
+    }
+
+  } finally {
+    state.mtfBusy = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = "RUN MULTI-TIMEFRAME ANALYSIS";
+    }
+  }
+}
+
 /* INSTRUMENT AND TIMEFRAME */
 
 async function changeInstrument(symbol) {
@@ -1334,6 +1439,9 @@ function setupEventListeners() {
 
   const scanButton = $("scanNowButton");
   if (scanButton) scanButton.addEventListener("click", runMarketScan);
+
+  const mtfButton = $("mtfScanButton");
+  if (mtfButton) mtfButton.addEventListener("click", runMultiTimeframeScan);
 }
 
 /* START */
