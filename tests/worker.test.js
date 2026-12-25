@@ -25,3 +25,26 @@ test("alert endpoint rejects unapproved origins",async()=>{const r=await worker.
 test("alert endpoint validates direction and expiry payload",async()=>{const r=await worker.fetch(req(await signed(),{...payload,direction:"LONG",expirySeconds:90}),ENV);assert.equal(r.status,400);});
 test("alert endpoint sends an authenticated binary alert",async()=>{const original=globalThis.fetch;let sentBody;globalThis.fetch=async(url,options)=>{assert.match(String(url),/^https:\/\/api\.telegram\.org\/bot/);sentBody=JSON.parse(options.body);return new Response(JSON.stringify({ok:true,result:{message_id:1}}),{status:200});};try{const r=await worker.fetch(req(await signed(),{...payload,direction:"PUT",timeframe:"5m",expirySeconds:300,score:82}),ENV);const d=await r.json();assert.equal(r.status,200);assert.equal(d.sent,true);assert.match(sentBody.text,/PUT/);assert.match(sentBody.text,/5m/);}finally{globalThis.fetch=original;}});
 test("preflight requires an allowlisted origin",async()=>{const good=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:ORIGIN}}),ENV);const bad=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:"https://evil.example"}}),ENV);assert.equal(good.status,204);assert.equal(bad.status,403);});
+
+test("same-origin Worker requests are allowed without an explicit origin list", async () => {
+  const initData = await signed();
+  const env = { ...ENV, ALLOWED_ORIGINS: "" };
+  const response = await worker.fetch(req(initData, payload, "https://worker.example.com"), env);
+  assert.equal(response.status, 401);
+});
+
+test("unknown frontend routes fall through to the Cloudflare static asset binding", async () => {
+  let requested = "";
+  const env = {
+    ASSETS: {
+      fetch: async request => {
+        requested = new URL(request.url).pathname;
+        return new Response("app shell", { status: 200 });
+      }
+    }
+  };
+  const response = await worker.fetch(new Request("https://worker.example.com/"), env);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "app shell");
+  assert.equal(requested, "/");
+});
