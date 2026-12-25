@@ -257,16 +257,23 @@
   <div id="backtestRecentTrades"><p class="empty-state">Run a backtest to view historical outcomes.</p></div>
  </section>
  <section class="panel history-panel">
-  <div class="section-heading"><div><p class="eyebrow">SIGNAL RECORDS</p><h3>SIGNAL HISTORY</h3></div><span id="historyCount">0 RECORDS</span></div>
-  <div class="history-header"><span>TIME</span><span>ASSET</span><span>SIGNAL</span><span>RESULT</span></div>
-  <div id="signalHistory"><p class="empty-state">No completed signal records yet.</p></div>
+  <div class="section-heading"><div><p class="eyebrow">SIGNAL RECORDS</p><h3>SIGNAL HISTORY</h3></div><span id="historyCount">0 / 0 RECORDS</span></div>
+  <div class="history-filters">
+   <label for="historyResultFilter">Result<select id="historyResultFilter"><option value="ALL">All results</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="DRAW">DRAW</option><option value="PENDING">PENDING</option><option value="CANCELLED">CANCELLED</option></select></label>
+   <label for="historyExpiryFilter">Expiry<select id="historyExpiryFilter"><option value="ALL">All expiries</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>
+   <label for="historySymbolFilter">Asset<input id="historySymbolFilter" type="search" placeholder="Filter asset"></label>
+  </div>
+  <div id="signalHistory"><p class="empty-state">No paper signals recorded yet.</p></div>
  </section>
  <section class="panel performance-panel">
-  <div class="section-heading"><div><p class="eyebrow">PAPER TESTING</p><h3>PERFORMANCE TRACKER</h3></div><span class="muted">STATISTICS</span></div>
+  <div class="section-heading"><div><p class="eyebrow">PAPER TESTING</p><h3>PERFORMANCE TRACKER</h3></div><span class="muted">LOCAL RECORDS</span></div>
   <div class="performance-grid">
-   <div><span>TOTAL SIGNALS</span><strong id="totalSignals">0</strong></div><div><span>WINS</span><strong id="totalWins">0</strong></div><div><span>LOSSES</span><strong id="totalLosses">0</strong></div><div><span>WIN RATE</span><strong id="winRate">--%</strong></div>
+   <div><span>TOTAL SIGNALS</span><strong id="totalSignals">0</strong></div><div><span>WINS</span><strong id="totalWins">0</strong></div><div><span>LOSSES</span><strong id="totalLosses">0</strong></div><div><span>DRAWS</span><strong id="totalDraws">0</strong></div>
+   <div><span>PENDING</span><strong id="totalPending">0</strong></div><div><span>CANCELLED</span><strong id="totalCancelled">0</strong></div><div><span>HIT RATE</span><strong id="winRate">--%</strong></div><div><span>NET UNITS</span><strong id="paperNetUnits">0</strong></div>
+   <div><span>MAX DRAWDOWN</span><strong id="paperDrawdown">0 units</strong></div>
   </div>
-  <p class="helper-text" id="performanceNote">Statistics will use recorded and evaluated signals. No simulated results.</p>
+  <h4 class="subsection-title">EXPIRY BREAKDOWN</h4><div id="paperExpiryBreakdown"><p class="helper-text">Expiry statistics appear after paper signals are recorded.</p></div>
+  <p class="helper-text" id="performanceNote">Statistics will use locally recorded paper signals only.</p>
  </section>
 </section>
 
@@ -332,6 +339,7 @@
 <script src="scanner-engine.js"></script>
 <script src="backtest-engine.js"></script>
 <script src="paper-tracker.js"></script>
+<script src="paper-analytics.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
