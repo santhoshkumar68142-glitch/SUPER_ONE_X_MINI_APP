@@ -65,7 +65,7 @@
  <section class="panel market-selector">
   <div class="section-heading"><div><p class="eyebrow">CONFIGURATION</p><h3>MARKET SELECTION</h3></div><span class="section-indicator">MARKET</span></div>
   <label for="providerSelect">Market data provider</label>
-  <select id="providerSelect"><option value="binance">Binance Spot</option><option value="coinbase">Coinbase Exchange</option><option value="quotex">Quotex Broker</option><option value="pocket_option">Pocket Option Broker</option></select>
+  <select id="providerSelect"><option value="binance">Binance Spot</option><option value="coinbase">Coinbase Exchange</option><option value="quotex">Quotex DEMO</option><option value="pocket_option">Pocket Option DEMO</option></select>
   <label for="marketType">Market category</label>
   <select id="marketType">
    <option value="crypto">Cryptocurrency</option><option value="binary">Binary Broker Instruments</option><option value="forex">Forex</option><option value="stocks">Stocks</option><option value="commodities">Commodities</option><option value="indices">Indices</option><option value="otc">OTC</option>
@@ -75,14 +75,14 @@
   <p class="helper-text" id="assetInfo">Only verified provider instruments will be displayed.</p>
  </section>
  <section class="panel" id="brokerFeedPanel">
-  <div class="section-heading"><div><p class="eyebrow">BROKER-NATIVE DATA</p><h3>QUOTEX / POCKET OPTION CATALOGUE</h3></div><strong id="brokerFeedStatus">NOT VERIFIED</strong></div>
+  <div class="section-heading"><div><p class="eyebrow">BROKER-NATIVE DATA</p><h3>QUOTEX / POCKET OPTION DEMO CATALOGUE</h3></div><strong id="brokerFeedStatus">NOT VERIFIED</strong></div>
   <label for="brokerProviderSelect">Broker provider</label>
-  <select id="brokerProviderSelect"><option value="quotex">Quotex</option><option value="pocket_option">Pocket Option</option></select>
+  <select id="brokerProviderSelect"><option value="quotex">Quotex DEMO</option><option value="pocket_option">Pocket Option DEMO</option></select>
   <label for="brokerBookSelect">Instrument book</label>
   <select id="brokerBookSelect"><option value="regular">Regular</option><option value="otc">OTC</option></select>
   <button type="button" class="secondary-button" id="loadBrokerCatalogueButton">LOAD PROVIDER CATALOGUE</button>
   <div class="intel-grid"><div><span>RETURNED INSTRUMENTS</span><strong id="brokerInstrumentCount">0</strong></div><div><span>VERIFICATION</span><strong>NOT VERIFIED</strong></div></div>
-  <p class="helper-text" id="brokerFeedMessage">Broker gateway is read-only. Open this Mini App inside Telegram and configure the Worker and gateway before requesting a catalogue.</p>
+  <p class="helper-text" id="brokerFeedMessage">DEMO ACCOUNTS ONLY. Read-only broker data; real-account mode and order execution are disabled. Open this Mini App inside Telegram and configure the Worker and demo gateway before requesting a catalogue.</p>
   <div id="brokerInstrumentList"><p class="empty-state">No broker instruments loaded.</p></div>
   <label for="brokerInstrumentSelect">Provider-returned instrument</label>
   <select id="brokerInstrumentSelect"><option value="">Load catalogue first</option></select>
