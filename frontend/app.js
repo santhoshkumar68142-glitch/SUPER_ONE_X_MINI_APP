@@ -40,6 +40,7 @@ const state = {
   snapshotTimer: null,
   symbol: CONFIG.DEFAULT_SYMBOL,
   interval: CONFIG.DEFAULT_INTERVAL,
+  expirySeconds: 60,
   candles: [],
   chart: null,
   candleSeries: null,
@@ -59,7 +60,8 @@ const state = {
   scannerRequestNumber: 0,
   scannerBusy: false,
   mtfBusy: false,
-  backtestBusy: false
+  backtestBusy: false,
+  strategyBusy: false
 };
 
 const $ = (id) => document.getElementById(id);
@@ -776,7 +778,7 @@ function updateSignalAnalysis() {
       : analysis.reason
   );
 
-  setText("signalExpiry", INTERVALS[state.interval]?.label || "--");
+  setText("signalExpiry", state.expirySeconds / 60 + " MIN");
   setText("engineStatus", state.candles.length >= 40 ? "ANALYZING" : "WARMING UP");
   setText("signalEngineStatus", "RULE-BASED");
 
@@ -1247,6 +1249,40 @@ async function runHistoricalBacktest() {
   }
 }
 
+async function runStrategyComparison(){
+ const button=$("runStrategyButton");
+ if(state.provider!=="binance"||state.market!=="crypto"||!state.symbol){
+  setText("strategyStatus","SOURCE UNAVAILABLE");
+  setText("strategyNote","Strategy Lab currently requires Binance Spot historical crypto candles.");return;
+ }
+ if(!window.SUPER_ONE_STRATEGY_LAB){setText("strategyStatus","ENGINE ERROR");return;}
+ if(state.strategyBusy)return;
+ state.strategyBusy=true;
+ if(button){button.disabled=true;button.textContent="COMPARING...";}
+ setText("strategyStatus","RUNNING");
+ setText("strategyInstrument",state.symbol+" · "+state.interval.toUpperCase());
+ setText("strategySource","Binance Spot REST · historical snapshot");
+ try{
+  const rows=await window.SUPER_ONE_PROVIDERS.Binance.getCandles(state.symbol,state.interval,500);
+  const duration=INTERVALS[state.interval].milliseconds;
+  const completed=rows.map(c=>({...c,closeTime:c.timestamp+duration-1})).filter(c=>c.closeTime<Date.now());
+  const result=window.SUPER_ONE_STRATEGY_LAB.compare(completed);
+  const container=$("strategyResults");if(container){
+   container.replaceChildren();
+   result.strategies.forEach(item=>{
+    const row=document.createElement("div");row.className="strategy-result";
+    const title=document.createElement("strong");title.textContent=({trend:"TREND CONTINUATION",momentum:"MOMENTUM CONFIRMATION",breakout:"VOLUME BREAKOUT"})[item.name];
+    const stats=document.createElement("span");stats.textContent=item.trades+" trades · "+item.wins+" wins · "+item.losses+" losses · "+item.draws+" draws";
+    const rate=document.createElement("b");rate.textContent=item.winRate===null?"No decided trades":item.winRate.toFixed(1)+"% directional hit rate";
+    row.append(title,stats,rate);container.appendChild(row);
+   });
+  }
+  setText("strategyStatus","COMPARISON COMPLETE");
+  setText("strategyNote",result.candlesTested+" completed candles · "+result.note);
+ }catch(error){setText("strategyStatus","COMPARISON ERROR");setText("strategyNote",error.message||"Historical strategy comparison failed.");}
+ finally{state.strategyBusy=false;if(button){button.disabled=false;button.textContent="COMPARE STRATEGIES";}}
+}
+
 /* INSTRUMENT AND TIMEFRAME */
 
 async function changeInstrument(symbol) {
@@ -1295,7 +1331,7 @@ async function changeTimeframe(interval) {
   document.querySelectorAll(".timeframe").forEach(button => {
     button.classList.toggle("active", button.dataset.timeframe === interval);
   });
-  setText("signalExpiry", INTERVALS[interval].label);
+  setText("signalExpiry", state.expirySeconds / 60 + " MIN");
   await changeInstrument(state.symbol);
 }
 
@@ -1345,12 +1381,28 @@ function setupEventListeners() {
   const scanButton=$("scanNowButton");if(scanButton)scanButton.addEventListener("click",runMarketScan);
   const mtfButton=$("mtfScanButton");if(mtfButton)mtfButton.addEventListener("click",runMultiTimeframeScan);
   const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
+  const strategyButton=$("runStrategyButton");if(strategyButton)strategyButton.addEventListener("click",runStrategyComparison);
+  const expirySelect=$("binaryExpirySelect");
+  if(expirySelect){
+    const savedExpiry=window.SUPER_ONE_SETTINGS?.get().expirySeconds||60;
+    state.expirySeconds=savedExpiry;expirySelect.value=String(savedExpiry);
+    expirySelect.addEventListener("change",()=>{
+      const value=Number(expirySelect.value);
+      if([60,120,180,300,600].includes(value)){
+        state.expirySeconds=value;
+        window.SUPER_ONE_SETTINGS?.save({expirySeconds:value});
+        setText("signalExpiry",value/60+" MIN");
+      }
+    });
+  }
   const prefs=window.SUPER_ONE_SETTINGS;
   if(prefs){const saved=prefs.get();
     if($("alertToggle"))$("alertToggle").checked=saved.notifications;
     if($("soundToggle"))$("soundToggle").checked=saved.sound;
     if($("minimumScoreSelect"))$("minimumScoreSelect").value=String(saved.minimumScore);
     if($("providerSelect"))$("providerSelect").value=saved.provider;
+    if($("binaryExpirySelect"))$("binaryExpirySelect").value=String(saved.expirySeconds||60);
+    state.expirySeconds=saved.expirySeconds||60;
     $("alertToggle")?.addEventListener("change",e=>prefs.save({notifications:e.target.checked}));
     $("soundToggle")?.addEventListener("change",e=>prefs.save({sound:e.target.checked}));
     $("minimumScoreSelect")?.addEventListener("change",e=>prefs.save({minimumScore:Number(e.target.value)}));
