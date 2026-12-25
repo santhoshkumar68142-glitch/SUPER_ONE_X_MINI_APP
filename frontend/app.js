@@ -1028,77 +1028,80 @@ function renderAlertHistory(rows){
   });
   setText("alertsCentreStatus",rows.length+" RECORDED");
 }
+function getHistoryFilters() {
+  return {
+    result: $("historyResultFilter")?.value || "ALL",
+    expiry: $("historyExpiryFilter")?.value || "ALL",
+    symbol: $("historySymbolFilter")?.value || ""
+  };
+}
+
 function renderHistory() {
   const container = $("signalHistory");
   if (!container) return;
-
-  setText("historyCount", state.history.length + " RECORDS");
-
-  if (!state.history.length) {
-    container.innerHTML =
-      '<p class="empty-state">No completed signal records yet.</p>';
+  const analytics = window.SUPER_ONE_PAPER_ANALYTICS;
+  const filtered = analytics ? analytics.filter(state.history, getHistoryFilters()) : state.history;
+  setText("historyCount", filtered.length + " / " + state.history.length + " RECORDS");
+  container.replaceChildren();
+  if (!filtered.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = state.history.length ? "No records match these filters." : "No paper signals recorded yet.";
+    container.appendChild(empty);
     return;
   }
-
-  container.innerHTML = "";
-
-  state.history.slice(0, 20).forEach((item) => {
-    const row = document.createElement("div");
-
-    row.style.display = "grid";
-    row.style.gridTemplateColumns = "1fr 1.2fr .8fr .8fr";
-    row.style.gap = "5px";
-    row.style.padding = "12px 5px";
-    row.style.borderBottom = "1px solid #1d2b43";
-    row.style.fontSize = "10px";
-
-    const values = [
-      formatTime(item.time * 1000),
-      item.symbol,
-      item.direction,
-      item.result
-    ];
-
-    values.forEach((value, index) => {
-      const cell = document.createElement("span");
-      cell.textContent = value;
-
-      if (index === 2) {
-        cell.style.color = item.direction === "CALL" ? "#00e6a0" : "#ff496c";
-      }
-
-      if (index === 3) {
-        cell.style.color =
-          item.result === "WIN" ? "#00e6a0" :
-          item.result === "LOSS" ? "#ff496c" : "#ffc857";
-      }
-
-      row.appendChild(cell);
-    });
-
+  filtered.slice(0, 50).forEach(item => {
+    const row = document.createElement("article");
+    row.className = "history-record";
+    const top = document.createElement("div"); top.className = "history-record-top";
+    const asset = document.createElement("strong"); asset.textContent = String(item.symbol || "UNKNOWN");
+    const result = document.createElement("b"); result.textContent = String(item.result || "UNKNOWN");
+    result.className = "history-result-" + String(item.result || "unknown").toLowerCase();
+    top.append(asset, result);
+    const meta = document.createElement("p"); meta.textContent =
+      formatTime(Number(item.time || 0) * 1000) + " · " + String(item.direction || "--") +
+      " · " + String(item.timeframe || "--") + " · " + (Number(item.expirySeconds || 0) / 60 || "--") + "m expiry";
+    const prices = document.createElement("p"); prices.className = "history-record-prices";
+    prices.textContent = "Entry " + (Number.isFinite(item.entryPrice) ? item.entryPrice : "waiting") +
+      " → Exit " + (Number.isFinite(item.exitPrice) ? item.exitPrice : "--") +
+      " · Score " + (Number.isFinite(Number(item.score)) ? Number(item.score) + "/100" : "--");
+    row.append(top, meta, prices);
+    if (item.cancelReason) {
+      const reason = document.createElement("small"); reason.textContent = item.cancelReason; row.appendChild(reason);
+    }
     container.appendChild(row);
   });
 }
 
 function renderPerformance() {
-  const evaluated = state.history.filter(
-    (item) => item.result === "WIN" || item.result === "LOSS"
-  );
-
-  const wins = evaluated.filter((item) => item.result === "WIN").length;
-  const losses = evaluated.filter((item) => item.result === "LOSS").length;
-
-  const rate = evaluated.length ? (wins / evaluated.length) * 100 : null;
-
-  setText("totalSignals", evaluated.length);
-  setText("totalWins", wins);
-  setText("totalLosses", losses);
-  setText("winRate", rate === null ? "--%" : rate.toFixed(1) + "%");
-
-  setText(
-    "performanceNote",
-    "Paper direction test based on subsequent Binance candle closes. It does not represent broker payout or binary-market execution."
-  );
+  const analytics = window.SUPER_ONE_PAPER_ANALYTICS;
+  const summary = analytics ? analytics.summarize(state.history) : {
+    total: state.history.length, wins: 0, losses: 0, draws: 0, pending: 0, cancelled: 0,
+    winRate: null, netUnits: 0, maxDrawdownUnits: 0, byExpiry: [], bySymbol: [], byTimeframe: []
+  };
+  setText("totalSignals", summary.total);
+  setText("totalWins", summary.wins);
+  setText("totalLosses", summary.losses);
+  setText("totalDraws", summary.draws);
+  setText("totalPending", summary.pending);
+  setText("totalCancelled", summary.cancelled);
+  setText("winRate", summary.winRate === null ? "--%" : summary.winRate.toFixed(1) + "%");
+  setText("paperNetUnits", (summary.netUnits > 0 ? "+" : "") + summary.netUnits);
+  setText("paperDrawdown", summary.maxDrawdownUnits + " units");
+  const expiryTarget = $("paperExpiryBreakdown");
+  if (expiryTarget) {
+    expiryTarget.replaceChildren();
+    if (!summary.byExpiry.length) {
+      const empty = document.createElement("p"); empty.className = "helper-text"; empty.textContent = "Expiry statistics appear after paper signals are recorded."; expiryTarget.appendChild(empty);
+    } else summary.byExpiry.forEach(item => {
+      const line = document.createElement("div"); line.className = "paper-breakdown-row";
+      const label = document.createElement("span"); label.textContent = (Number(item.expirySeconds) / 60 || "Unknown") + "m expiry";
+      const value = document.createElement("b"); value.textContent = item.total + " signals · " + (item.winRate === null ? "--" : item.winRate.toFixed(1) + "%") + " hit rate · " + (item.netUnits > 0 ? "+" : "") + item.netUnits + " units";
+      line.append(label, value); expiryTarget.appendChild(line);
+    });
+  }
+  setText("performanceNote",
+    "Local paper records only. Hit rate excludes draws; net units = WIN +1 / LOSS -1 / DRAW 0. Drawdown is a historical unit-based peak-to-trough measure, not account P&L or broker payout.");
 }
 
 /* MULTI-PAIR SCANNER */
@@ -1616,6 +1619,10 @@ function setupEventListeners() {
   const selectedMtfButton=$("runSelectedMtfButton");if(selectedMtfButton)selectedMtfButton.addEventListener("click",runSelectedPairMTF);
   const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
   const strategyButton=$("runStrategyButton");if(strategyButton)strategyButton.addEventListener("click",runStrategyComparison);
+  ["historyResultFilter","historyExpiryFilter","historySymbolFilter"].forEach(id=>{
+    const control=$(id); if(!control)return;
+    control.addEventListener(id==="historySymbolFilter"?"input":"change",renderHistory);
+  });
   const expirySelect=$("binaryExpirySelect");
   if(expirySelect){
     const savedExpiry=window.SUPER_ONE_SETTINGS?.get().expirySeconds||60;
