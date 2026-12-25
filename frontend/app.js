@@ -1448,13 +1448,16 @@ async function runStrategyComparison(){
  state.strategyBusy=true;
  if(button){button.disabled=true;button.textContent="COMPARING...";}
  setText("strategyStatus","RUNNING");
- setText("strategyInstrument",state.symbol+" · "+state.interval.toUpperCase());
+ setText("strategyInstrument",state.symbol+" · "+state.interval.toUpperCase()+" · "+(Number($("strategyExpiry")?.value||60)/60)+" MIN EXPIRY");
  setText("strategySource","Binance Spot REST · historical snapshot");
  try{
+  const expirySelect=$("strategyExpiry");
+  const expirySeconds=Number(expirySelect?.value||60);
+  const timeframeSeconds=INTERVALS[state.interval].milliseconds/1000;
   const rows=await window.SUPER_ONE_PROVIDERS.Binance.getCandles(state.symbol,state.interval,500);
   const duration=INTERVALS[state.interval].milliseconds;
   const completed=rows.map(c=>({...c,closeTime:c.timestamp+duration-1})).filter(c=>c.closeTime<Date.now());
-  const result=window.SUPER_ONE_STRATEGY_LAB.compare(completed);
+  const result=window.SUPER_ONE_STRATEGY_LAB.compare(completed,{expirySeconds,timeframeSeconds});
   const container=$("strategyResults");if(container){
    container.replaceChildren();
    result.strategies.forEach(item=>{
