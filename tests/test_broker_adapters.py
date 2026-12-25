@@ -169,6 +169,7 @@ async def test_pocket_option_uses_live_asset_metadata_and_history_only(monkeypat
     assert candles[0]["close"] == 1.15
     await provider.close()
     assert fake.disconnected
+    assert provider.demo_confirmed is False
 
 
 def test_pocket_asset_enum_uses_provider_wire_value_for_otc_classification():
