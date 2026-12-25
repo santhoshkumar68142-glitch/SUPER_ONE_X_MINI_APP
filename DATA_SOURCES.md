@@ -267,7 +267,7 @@ Optional Cloudflare Worker exposes /health and protected /telegram-alert. Config
 - Strategy Lab compares trend continuation, momentum confirmation and volume breakout rules on completed Binance Spot candles.
 - Market Intelligence computes EMA, RSI, MACD line, ATR, volatility, support/resistance and candle-pattern heuristics.
 - ICT/SMC diagnostics identify candle-derived BOS/CHoCH candidates, swing levels, liquidity-sweep candidates, fair-value-gap candidates and displacement candles.
-- Pair suitability ranking combines the scanner's rule score, suitability score, 24-hour quote-volume tier and ATR volatility tier.
+- Pair suitability ranking combines the scanner's rule score, suitability score, 24-hour quote-volume tier and ATR volatility tier. Completed-candle price-action diagnostics add a small bonus only when their CALL/PUT direction agrees with the scanner row; opposing evidence applies a penalty, neutral evidence adds neither, and WAIT rows stay unranked.
 - Entry timing monitor labels monitoring, checkpoint, final-check and first-five-second observation phases.
 
 All these engines operate on supported public Spot candle data. Their scores and labels are research heuristics, not calibrated probabilities, broker quotes, institutional order-flow evidence or proof of profitability. The live entry timing helper requires a fresh verified LIVE stream and does not authorize an entry on REST snapshots.
