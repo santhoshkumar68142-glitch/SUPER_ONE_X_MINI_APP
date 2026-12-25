@@ -25,7 +25,7 @@ Model scores are heuristic scores, not calibrated probabilities or guarantees. B
 
 ## Alerts
 
-Device alerts require user permission, enabled notification settings, a fresh Binance WebSocket stream and qualifying signal conditions. The Alerts Centre stores local event history. Notifications operate while the Mini App is active; background delivery is not guaranteed. The optional Worker Telegram endpoint is not considered configured until server-side secrets and an authorized caller are deployed.
+Device alerts require user permission, enabled notification settings, a fresh Binance WebSocket stream and qualifying signal conditions. The Alerts Centre stores local event history. Notifications operate while the Mini App is active; background delivery is not guaranteed. Telegram Worker delivery validates Telegram Mini App initData with the bot token, restricts Telegram user IDs and allowed origins, and requires server-side secrets. It is not considered deployed until the Worker is deployed and its HTTPS URL is configured in the frontend.
 
 ## Development
 
@@ -59,3 +59,14 @@ Selected-pair MTF confirmation is refreshed automatically after instrument selec
 - ATR-tolerant support/resistance zones with simple touch counts.
 - Breakout candidates require a close outside the prior 20-candle range; volume and candle-close position strengthen the candidate label. Wick reversals are labelled possible fakeouts.
 - Price-action score is a heuristic ranking component only. A breakout is not confirmed by a later retest in this release, and these diagnostics never override live-feed, signal-quality or MTF gates.
+
+
+## Telegram Worker deployment
+
+Deploy `backend/worker.js` as a Cloudflare Worker. Configure:
+- `TELEGRAM_BOT_TOKEN` as a Worker secret.
+- `TELEGRAM_CHAT_ID` as a protected Worker variable/secret.
+- `ALLOWED_TELEGRAM_USER_IDS` as comma-separated numeric Telegram user IDs.
+- `ALLOWED_ORIGINS` as comma-separated exact HTTPS Mini App origins.
+
+Set the deployed HTTPS Worker base URL in the `super-one-worker-url` meta tag in `frontend/index.html`. The frontend sends Telegram Mini App `initData`; it never contains the bot token or a separate alert API secret. The Worker verifies the HMAC signature, auth timestamp, user allowlist and origin before sending. Verify `/health` and test a signal from the Telegram Mini App. Live deployment and delivery still require the owner's Cloudflare and Telegram configuration.
