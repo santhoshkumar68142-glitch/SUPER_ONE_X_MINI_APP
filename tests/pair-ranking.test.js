@@ -12,3 +12,7 @@ test("unavailable pair remains unavailable and unranked",()=>assert.equal(rank([
 test("pair ranking rejects non-array input",()=>assert.throws(()=>rank(null),/array/));
 
 test("advanced price-action score contributes only when diagnostics are ready",()=>{const rows=rank([{symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000},{symbol:"B",direction:"CALL",score:60,suitability:60,quoteVolume:1000000,advancedIntel:{ready:true,score:100}}]);assert.ok(rows.find(x=>x.symbol==="B").rankScore>rows.find(x=>x.symbol==="A").rankScore);});
+
+test("opposing advanced direction penalizes a pair instead of boosting it",()=>{const base={symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000};const plain=rank([base])[0];const opposed=rank([{...base,advancedIntel:{ready:true,score:100,direction:"PUT"}}])[0];assert.ok(opposed.rankScore<plain.rankScore);});
+test("aligned advanced direction contributes a ranking bonus",()=>{const base={symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000};const plain=rank([base])[0];const aligned=rank([{...base,advancedIntel:{ready:true,score:100,direction:"CALL"}}])[0];assert.ok(aligned.rankScore>plain.rankScore);});
+test("WAIT pairs always remain below actionable directional research rows",()=>{const rows=rank([{symbol:"WAIT",direction:"WAIT",score:0,suitability:0,quoteVolume:9e9,atrPercent:.5},{symbol:"CALL",direction:"CALL",score:50,suitability:50,quoteVolume:1000000}]);assert.equal(rows.at(-1).symbol,"WAIT");assert.equal(rows.at(-1).rankScore,0);});
