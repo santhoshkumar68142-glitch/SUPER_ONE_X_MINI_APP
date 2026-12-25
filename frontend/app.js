@@ -52,7 +52,10 @@ const state = {
   connected: false,
   supportedSymbols: [],
   loading: false,
-  requestNumber: 0
+  requestNumber: 0,
+  scannerTimer: null,
+  scannerRequestNumber: 0,
+  scannerBusy: false
 };
 
 const $ = (id) => document.getElementById(id);
@@ -900,7 +903,6 @@ function updateSignalAnalysis() {
   );
 
   updatePreCandleDisplay(analysis);
-  updateScanner(analysis);
 }
 
 /* PAPER SIGNAL HISTORY */
@@ -1071,53 +1073,156 @@ function renderPerformance() {
   );
 }
 
-/* PAIR SUITABILITY */
+/* MULTI-PAIR SCANNER */
 
-function updateScanner(analysis) {
+function renderScannerResults(result) {
   const container = $("scannerList");
   if (!container) return;
 
-  setText("scannerStatus", "SELECTED PAIR");
   container.innerHTML = "";
 
-  const row = document.createElement("div");
+  if (!result.rows.length) {
+    container.innerHTML = '<p class="empty-state">No supported pairs were returned.</p>';
+    setText("scannerStatus", "NO RESULTS");
+    return;
+  }
 
-  row.style.display = "grid";
-  row.style.gridTemplateColumns = "1.2fr 1fr 1fr";
-  row.style.gap = "8px";
-  row.style.padding = "13px 5px";
-  row.style.fontSize = "10px";
+  result.rows.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "scanner-result-row";
+    row.style.display = "grid";
+    row.style.gridTemplateColumns = "1.1fr .9fr .8fr";
+    row.style.alignItems = "center";
+    row.style.gap = "8px";
+    row.style.padding = "11px 5px";
+    row.style.borderBottom = "1px solid #1d2b43";
+    row.style.fontSize = "11px";
 
-  const values = [
-    state.symbol,
-    analysis.direction,
-    analysis.direction === "WAIT" ? "NOT CONFIRMED" : "RULES ALIGNED"
-  ];
+    const symbol = document.createElement("strong");
+    symbol.textContent = item.symbol;
 
-  values.forEach((value) => {
-    const cell = document.createElement("span");
-    cell.textContent = value;
+    const direction = document.createElement("span");
+    direction.textContent = item.direction === "UNAVAILABLE"
+      ? "ERROR"
+      : item.direction + (item.direction === "WAIT" ? "" : " BIAS");
+    direction.style.color = item.direction === "CALL"
+      ? "#00e6a0"
+      : item.direction === "PUT"
+        ? "#ff496c"
+        : "#ffc857";
 
-    if (value === "CALL" || value === "RULES ALIGNED") {
-      cell.style.color = "#00e6a0";
-    }
+    const suitability = document.createElement("span");
+    suitability.textContent = item.direction === "UNAVAILABLE"
+      ? "--"
+      : item.suitability + "/100";
+    suitability.style.textAlign = "right";
 
-    if (value === "PUT") cell.style.color = "#ff496c";
-    if (value === "WAIT" || value === "NOT CONFIRMED") {
-      cell.style.color = "#ffc857";
-    }
+    row.append(symbol, direction, suitability);
+    container.appendChild(row);
 
-    row.appendChild(cell);
+    const detail = document.createElement("p");
+    detail.className = "helper-text";
+    detail.style.margin = "0 5px 8px";
+    detail.textContent = item.direction === "UNAVAILABLE"
+      ? item.reason
+      : item.reason + " RSI " + (item.rsi ?? "--") +
+        " · 24h quote volume " +
+        Number(item.quoteVolume || 0).toLocaleString("en-US", {
+          maximumFractionDigits: 0
+        });
+    container.appendChild(detail);
   });
 
-  container.appendChild(row);
+  setText(
+    "scannerStatus",
+    result.available + "/" + result.scanned + " ANALYZED"
+  );
 
-  const note = document.createElement("p");
-  note.className = "helper-text";
-  note.textContent =
-    "This version analyses the selected instrument only. Full multi-pair scanning is not yet implemented.";
+  const timeframe = result.timeframe.toUpperCase();
+  const scannedAt = new Date(result.scannedAt).toLocaleTimeString("en-IN", {
+    hour12: false
+  });
 
-  container.appendChild(note);
+  setText(
+    "scannerMeta",
+    "Binance Spot REST snapshot · " + timeframe +
+    " · " + result.scanned + " pairs checked · " +
+    result.failed + " unavailable · updated " + scannedAt +
+    ". Not a Quotex/Pocket Option broker feed."
+  );
+}
+
+async function runMarketScan() {
+  const button = $("scanNowButton");
+  const timeframeSelector = $("scannerTimeframe");
+
+  if (state.scannerBusy) return;
+
+  if (
+    state.market !== "crypto" ||
+    !Array.isArray(state.supportedSymbols) ||
+    !state.supportedSymbols.length
+  ) {
+    setText("scannerStatus", "SOURCE UNAVAILABLE");
+    setText(
+      "scannerMeta",
+      "Multi-pair scanning is available only for verified Binance Spot crypto instruments."
+    );
+    return;
+  }
+
+  if (!window.SUPER_ONE_SCANNER) {
+    setText("scannerStatus", "ENGINE ERROR");
+    setText("scannerMeta", "Scanner engine did not load. Check the application build.");
+    return;
+  }
+
+  const requestId = ++state.scannerRequestNumber;
+  state.scannerBusy = true;
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "SCANNING...";
+  }
+  setText("scannerStatus", "SCANNING");
+  setText("scannerMeta", "Checking high-volume supported pairs using completed candles...");
+
+  try {
+    const result = await window.SUPER_ONE_SCANNER.scan({
+      supportedSymbols: state.supportedSymbols,
+      timeframe: timeframeSelector?.value || "1m",
+      limit: 12
+    });
+
+    if (requestId !== state.scannerRequestNumber) return;
+    renderScannerResults(result);
+
+  } catch (error) {
+    if (requestId !== state.scannerRequestNumber) return;
+    console.error("Multi-pair scanner error:", error);
+    setText("scannerStatus", "SCAN ERROR");
+    setText("scannerMeta", error.message || "Market scan failed. No substitute data was generated.");
+    const container = $("scannerList");
+    if (container) {
+      container.innerHTML = '<p class="empty-state">Scanner data unavailable. Retry after the provider responds.</p>';
+    }
+
+  } finally {
+    if (requestId === state.scannerRequestNumber) {
+      state.scannerBusy = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = "SCAN TOP SUPPORTED PAIRS";
+      }
+    }
+  }
+}
+
+function startScannerAutoRefresh() {
+  if (state.scannerTimer) clearInterval(state.scannerTimer);
+  state.scannerTimer = setInterval(() => {
+    if (document.visibilityState === "visible") runMarketScan();
+  }, 60000);
 }
 
 /* INSTRUMENT AND TIMEFRAME */
@@ -1226,6 +1331,9 @@ function setupEventListeners() {
       changeTimeframe(button.dataset.timeframe);
     });
   });
+
+  const scanButton = $("scanNowButton");
+  if (scanButton) scanButton.addEventListener("click", runMarketScan);
 }
 
 /* START */
@@ -1241,6 +1349,8 @@ async function startApplication() {
   showNotice("Connecting to Binance public market data...");
 
   await loadMarketCatalogue();
+  await runMarketScan();
+  startScannerAutoRefresh();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
