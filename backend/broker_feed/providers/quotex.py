@@ -56,8 +56,12 @@ class QuotexProvider(ReadOnlyBrokerProvider):
             if not asset_id or not symbol or not label:
                 continue
             # The symbol and internal ID both come from the broker's live instrument record.
-            is_otc = symbol.lower().endswith("_otc")
-            actual_book = "otc" if is_otc else "regular"
+            symbol_marks_otc = symbol.lower().endswith("_otc")
+            label_marks_otc = "otc" in label.lower()
+            # Require both the provider's actual instrument identity and its display metadata.
+            if symbol_marks_otc != label_marks_otc:
+                continue
+            actual_book = "otc" if symbol_marks_otc and label_marks_otc else "regular"
             if actual_book != book:
                 continue
             rows.append({
