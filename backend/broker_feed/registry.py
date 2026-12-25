@@ -21,7 +21,12 @@ class ProviderRegistry:
     @staticmethod
     def configured(broker: str) -> bool:
         if broker == "quotex":
-            return bool(os.getenv("QX_EMAIL", "").strip() and os.getenv("QX_PASSWORD", "").strip())
+            demo_only = os.getenv("QX_IS_DEMO", "").strip().lower() in {"1", "true", "yes", "on"}
+            return bool(
+                demo_only
+                and os.getenv("QX_EMAIL", "").strip()
+                and os.getenv("QX_PASSWORD", "").strip()
+            )
         if broker == "pocket_option":
             demo_only = os.getenv("PO_IS_DEMO", "true").strip().lower() in {"1", "true", "yes", "on"}
             region = os.getenv("PO_REGION", "wss://demo-api-eu.po.market").strip().lower()
