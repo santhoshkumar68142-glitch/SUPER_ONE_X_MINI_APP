@@ -23,6 +23,11 @@ test("alert endpoint rejects missing authentication",async()=>{const r=await wor
 test("alert endpoint rejects users outside the allowlist",async()=>{const r=await worker.fetch(req(await signed(99999),payload),ENV);assert.equal(r.status,403);});
 test("alert endpoint rejects unapproved origins",async()=>{const r=await worker.fetch(req(await signed(),payload,"https://evil.example"),ENV);assert.equal(r.status,403);});
 test("alert endpoint validates direction and expiry payload",async()=>{const r=await worker.fetch(req(await signed(),{...payload,direction:"LONG",expirySeconds:90}),ENV);assert.equal(r.status,400);});
+test("alert endpoint rejects oversized bodies even without Content-Length",async()=>{
+ const initData=await signed();
+ const response=await worker.fetch(req(initData,{...payload,unused:"x".repeat(3000)}),ENV);
+ assert.equal(response.status,413);
+});
 test("alert endpoint sends an authenticated binary alert",async()=>{const original=globalThis.fetch;let sentBody;globalThis.fetch=async(url,options)=>{assert.match(String(url),/^https:\/\/api\.telegram\.org\/bot/);sentBody=JSON.parse(options.body);return new Response(JSON.stringify({ok:true,result:{message_id:1}}),{status:200});};try{const r=await worker.fetch(req(await signed(),{...payload,direction:"PUT",timeframe:"5m",expirySeconds:300,score:82}),ENV);const d=await r.json();assert.equal(r.status,200);assert.equal(d.sent,true);assert.match(sentBody.text,/PUT/);assert.match(sentBody.text,/5m/);}finally{globalThis.fetch=original;}});
 test("preflight requires an allowlisted origin",async()=>{const good=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:ORIGIN}}),ENV);const bad=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:"https://evil.example"}}),ENV);assert.equal(good.status,204);assert.equal(bad.status,403);});
 
