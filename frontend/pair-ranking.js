@@ -16,8 +16,8 @@
       const volatility=Number(row.atrPercent);
       const volatilityScore=volatility===null||!Number.isFinite(volatility)?0:
         volatility>=0.03&&volatility<=1.5?100:volatility>0&&volatility<=2.5?60:20;
-      const rankScore=Math.round(suitability*.45+trend*.25+liquidityScore*.2+volatilityScore*.1);
-      return {...row,liquidityScore,volatilityScore,rankScore,rankLabel:row.direction==="WAIT"?"NO SETUP":rankScore>=75?"HIGHER SUITABILITY":rankScore>=55?"MODERATE SUITABILITY":"LOW SUITABILITY"};
+      const advanced=row.advancedIntel&&row.advancedIntel.ready?Math.min(100,Math.max(0,Number(row.advancedIntel.score)||0)):null;\n      const rankScore=Math.round(suitability*.4+trend*.2+liquidityScore*.2+volatilityScore*.1+(advanced===null?0:advanced*.1));
+      return {...row,liquidityScore,volatilityScore,advancedPriceActionScore:advanced,rankScore,rankLabel:row.direction==="WAIT"?"NO SETUP":rankScore>=75?"HIGHER SUITABILITY":rankScore>=55?"MODERATE SUITABILITY":"LOW SUITABILITY"};
     }).sort((a,b)=>(b.rankScore||0)-(a.rankScore||0));
   }
   window.SUPER_ONE_PAIR_RANKING=Object.freeze({rank});
