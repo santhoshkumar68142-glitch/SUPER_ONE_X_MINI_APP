@@ -67,6 +67,28 @@ def normalize_candle(
     }
 
 
+
+def validate_latest_candle_freshness(
+    candles: list[dict[str, Any]], *, timeframe: str,
+    now_ms: int | None = None, max_age_periods: int = 2,
+) -> None:
+    """Reject stale or materially future-dated broker data before serving it."""
+    if timeframe not in TIMEFRAME_SECONDS:
+        raise ValueError("Unsupported timeframe")
+    if not candles:
+        raise ValueError("No broker candles available")
+    if max_age_periods < 1:
+        raise ValueError("max_age_periods must be positive")
+    current = int(now_ms if now_ms is not None else time.time() * 1000)
+    latest = max(int(item["timestamp"]) for item in candles)
+    period_ms = TIMEFRAME_SECONDS[timeframe] * 1000
+    age_ms = current - latest
+    if age_ms < -5_000:
+        raise ValueError("Latest broker candle timestamp is in the future")
+    if age_ms > period_ms * max_age_periods:
+        raise ValueError("Latest broker candle is stale for the selected timeframe")
+
+
 def validate_candles(candles: list[dict[str, Any]], *, timeframe: str) -> list[dict[str, Any]]:
     """Reject duplicates, non-monotonic timestamps, and invalid candle spacing."""
     if timeframe not in TIMEFRAME_SECONDS:
