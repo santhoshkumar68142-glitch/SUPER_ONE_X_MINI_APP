@@ -74,6 +74,19 @@
   <select id="assetSelect"><option value="">Waiting for provider catalogue...</option></select>
   <p class="helper-text" id="assetInfo">Only verified provider instruments will be displayed.</p>
  </section>
+ <section class="panel" id="brokerFeedPanel">
+  <div class="section-heading"><div><p class="eyebrow">BROKER-NATIVE DATA</p><h3>QUOTEX / POCKET OPTION CATALOGUE</h3></div><strong id="brokerFeedStatus">NOT VERIFIED</strong></div>
+  <label for="brokerProviderSelect">Broker provider</label>
+  <select id="brokerProviderSelect"><option value="quotex">Quotex</option><option value="pocket_option">Pocket Option</option></select>
+  <label for="brokerBookSelect">Instrument book</label>
+  <select id="brokerBookSelect"><option value="regular">Regular</option><option value="otc">OTC</option></select>
+  <button type="button" class="secondary-button" id="loadBrokerCatalogueButton">LOAD PROVIDER CATALOGUE</button>
+  <div class="intel-grid"><div><span>RETURNED INSTRUMENTS</span><strong id="brokerInstrumentCount">0</strong></div><div><span>VERIFICATION</span><strong>NOT VERIFIED</strong></div></div>
+  <p class="helper-text" id="brokerFeedMessage">Broker gateway is read-only. Open this Mini App inside Telegram and configure the Worker and gateway before requesting a catalogue.</p>
+  <div id="brokerInstrumentList"><p class="empty-state">No broker instruments loaded.</p></div>
+  <p class="helper-text">Provider-returned symbols are displayed only. Catalogue receipt does not prove live quote accuracy. Broker candles and signals remain blocked until terminal comparison is completed.</p>
+ </section>
+
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">DATA QUALITY MONITOR</p><h3>PROVIDER HEALTH</h3></div><strong id="providerHealthStatus">CHECKING</strong></div>
   <div class="intel-grid">
