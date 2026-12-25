@@ -64,11 +64,11 @@
 
  <section class="panel market-selector">
   <div class="section-heading"><div><p class="eyebrow">CONFIGURATION</p><h3>MARKET SELECTION</h3></div><span class="section-indicator">MARKET</span></div>
-  <label for="providerSelect">Market data provider</label>
-  <select id="providerSelect"><option value="binance">Binance Spot</option><option value="coinbase">Coinbase Exchange</option><option value="quotex">Quotex DEMO</option><option value="pocket_option">Pocket Option DEMO</option></select>
-  <label for="marketType">Market category</label>
+  <label for="providerSelect">Binary DEMO broker provider</label>
+  <select id="providerSelect"><option value="quotex" selected>Quotex DEMO</option><option value="pocket_option">Pocket Option DEMO</option></select>
+  <label for="marketType">Market mode</label>
   <select id="marketType">
-   <option value="crypto">Cryptocurrency</option><option value="binary">Binary Broker Instruments</option><option value="forex">Forex</option><option value="stocks">Stocks</option><option value="commodities">Commodities</option><option value="indices">Indices</option><option value="otc">OTC</option>
+   <option value="binary" selected>Binary Broker Instruments</option>
   </select>
   <label for="assetSelect">Trading instrument</label>
   <select id="assetSelect"><option value="">Waiting for provider catalogue...</option></select>
@@ -101,7 +101,7 @@
    <div><span>CANDLE GAPS</span><strong id="providerHealthGaps">--</strong></div>
   </div>
   <p class="helper-text" id="providerHealthIssues">Waiting for provider data.</p>
-  <p class="helper-text">HEALTHY applies only to the selected public market-data feed. It does not verify Quotex/Pocket Option quotes or OTC instruments.</p>
+  <p class="helper-text">A healthy structure check does not verify broker prices. DEMO terminal comparison is still required.</p>
  </section>
 
  <section class="panel">
