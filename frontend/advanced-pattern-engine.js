@@ -1,0 +1,47 @@
+"use strict";
+
+/* Completed-candle price-action diagnostics. These are heuristic candidates, not broker signals. */
+(() => {
+  const finiteCandle = c => c && ["open","high","low","close","volume"].every(k => Number.isFinite(c[k])) &&
+    c.high >= Math.max(c.open,c.close,c.low) && c.low <= Math.min(c.open,c.close,c.high) &&
+    c.volume >= 0;
+  const avg = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : 0;
+  function analyse(input) {
+    const rows = Array.isArray(input) ? input.filter(c => finiteCandle(c) && c.closed !== false) : [];
+    if (rows.length < 30) return {ready:false,reason:"Need 30 valid completed candles.",patterns:[],support:null,resistance:null,breakout:"WAIT",score:0};
+    const last=rows.at(-1), prev=rows.at(-2), range=last.high-last.low, body=Math.abs(last.close-last.open);
+    const atr=avg(rows.slice(-14).map((c,i)=>Math.max(c.high-c.low,Math.abs(c.high-rows[Math.max(0,rows.length-15+i)].close),Math.abs(c.low-rows[Math.max(0,rows.length-15+i)].close))));
+    const patterns=[];
+    if(range>0 && body/range<=0.1) patterns.push("DOJI");
+    if(range>0 && body/range<=0.35 && (Math.min(last.open,last.close)-last.low)/range>=0.6) patterns.push("LOWER PIN BAR");
+    if(range>0 && body/range<=0.35 && (last.high-Math.max(last.open,last.close))/range>=0.6) patterns.push("UPPER PIN BAR");
+    if(last.high<prev.high && last.low>prev.low) patterns.push("INSIDE BAR");
+    if(last.close>last.open && prev.close<prev.open && last.close>=prev.open && last.open<=prev.close) patterns.push("BULLISH ENGULFING");
+    if(last.close<last.open && prev.close>prev.open && last.open>=prev.close && last.close<=prev.open) patterns.push("BEARISH ENGULFING");
+    const prior=rows.slice(-21,-1), priorHigh=Math.max(...prior.map(c=>c.high)), priorLow=Math.min(...prior.map(c=>c.low));
+    const baseVolume=avg(rows.slice(-21,-1).map(c=>c.volume)), volumeRatio=baseVolume>0?last.volume/baseVolume:0;
+    const tolerance=Math.max(atr*0.2,last.close*0.0005);
+    const supportCandidates=prior.filter(c=>Math.abs(c.low-priorLow)<=tolerance).length;
+    const resistanceCandidates=prior.filter(c=>Math.abs(c.high-priorHigh)<=tolerance).length;
+    const support={level:priorLow,touches:supportCandidates,zoneLow:priorLow-tolerance,zoneHigh:priorLow+tolerance};
+    const resistance={level:priorHigh,touches:resistanceCandidates,zoneLow:priorHigh-tolerance,zoneHigh:priorHigh+tolerance};
+    let breakout="NONE", breakoutDirection="NONE";
+    const closePosition=range>0?(last.close-last.low)/range:0.5;
+    if(last.close>priorHigh+tolerance) {
+      breakoutDirection="UP";
+      breakout=volumeRatio>=1.3 && closePosition>=0.7 ? "CONFIRMED CANDIDATE" : "UNCONFIRMED CANDIDATE";
+    } else if(last.close<priorLow-tolerance) {
+      breakoutDirection="DOWN";
+      breakout=volumeRatio>=1.3 && closePosition<=0.3 ? "CONFIRMED CANDIDATE" : "UNCONFIRMED CANDIDATE";
+    } else if(last.high>priorHigh+tolerance && last.close<=priorHigh) {
+      breakout="POSSIBLE UPSIDE FAKEOUT";
+      breakoutDirection="UP";
+    } else if(last.low<priorLow-tolerance && last.close>=priorLow) {
+      breakout="POSSIBLE DOWNSIDE FAKEOUT";
+      breakoutDirection="DOWN";
+    }
+    const score=Math.min(100,Math.round((patterns.length?20:0)+(breakout==="CONFIRMED CANDIDATE"?40:breakout.includes("FAKEOUT")?15:0)+(supportCandidates>=2||resistanceCandidates>=2?20:0)+(volumeRatio>=1.3?20:0)));
+    return {ready:true,patterns,support,resistance,atr,volumeRatio:Number(volumeRatio.toFixed(2)),breakout,breakoutDirection,score,method:"Completed-candle OHLCV heuristic; breakout is a candidate until later retest/continuation confirms."};
+  }
+  window.SUPER_ONE_ADVANCED_PATTERNS=Object.freeze({analyse});
+})();
