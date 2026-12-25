@@ -58,6 +58,8 @@
 
  <section class="panel market-selector">
   <div class="section-heading"><div><p class="eyebrow">CONFIGURATION</p><h3>MARKET SELECTION</h3></div><span class="section-indicator">MARKET</span></div>
+  <label for="providerSelect">Market data provider</label>
+  <select id="providerSelect"><option value="binance">Binance Spot</option><option value="coinbase">Coinbase Exchange</option></select>
   <label for="marketType">Market category</label>
   <select id="marketType">
    <option value="crypto">Cryptocurrency</option><option value="forex">Forex</option><option value="stocks">Stocks</option><option value="commodities">Commodities</option><option value="indices">Indices</option><option value="otc">OTC</option>
@@ -224,6 +226,7 @@
  buttons.forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
 })();
 </script>
+<script src="data-providers.js"></script>
 <script src="scanner-engine.js"></script>
 <script src="backtest-engine.js"></script>
 <script src="app.js"></script>
