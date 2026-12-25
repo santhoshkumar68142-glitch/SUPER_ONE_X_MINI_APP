@@ -67,3 +67,35 @@ test("Telegram endpoint rejects HTTP 200 responses without a valid delivery rece
     globalThis.fetch = original;
   }
 });
+
+
+test("broker feed proxy rejects requests without Telegram Mini App authentication", async () => {
+ const env={...ENV,BROKER_FEED_GATEWAY_URL:"https://feed.example",BROKER_FEED_API_KEY:"server-secret"};
+ const response=await worker.fetch(new Request("https://worker.example.com/broker-feed/v1/providers",{headers:{Origin:ORIGIN}}),env);
+ assert.equal(response.status,401);
+});
+
+test("broker feed proxy only forwards allowlisted read-only paths and keeps API key server-side", async () => {
+ const original=globalThis.fetch;let captured;
+ globalThis.fetch=async(url,options)=>{
+  captured={url:String(url),headers:options.headers};
+  return new Response(JSON.stringify({mode:"READ_ONLY",providers:[]}),{status:200});
+ };
+ try {
+  const env={...ENV,BROKER_FEED_GATEWAY_URL:"https://feed.example/",BROKER_FEED_API_KEY:"server-secret"};
+  const response=await worker.fetch(new Request("https://worker.example.com/broker-feed/v1/catalogue/quotex/otc?timeframe=1m&limit=50&ignored=1",{headers:{Origin:ORIGIN,"X-Telegram-Init-Data":await signed()}}),env);
+  assert.equal(response.status,200);
+  assert.equal(captured.url,"https://feed.example/v1/catalogue/quotex/otc?timeframe=1m&limit=50");
+  assert.equal(captured.headers["X-Broker-Feed-Key"],"server-secret");
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"),ORIGIN);
+ } finally {globalThis.fetch=original;}
+});
+
+test("broker feed proxy blocks unknown routes and write methods", async () => {
+ const env={...ENV,BROKER_FEED_GATEWAY_URL:"https://feed.example",BROKER_FEED_API_KEY:"server-secret"};
+ const headers={Origin:ORIGIN,"X-Telegram-Init-Data":await signed()};
+ const bad=await worker.fetch(new Request("https://worker.example.com/broker-feed/v1/trade",{headers}),env);
+ const post=await worker.fetch(new Request("https://worker.example.com/broker-feed/v1/providers",{method:"POST",headers}),env);
+ assert.equal(bad.status,404);
+ assert.equal(post.status,405);
+});
