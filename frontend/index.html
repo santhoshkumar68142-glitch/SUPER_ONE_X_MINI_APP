@@ -209,6 +209,13 @@
   <div id="strategyResults"><p class="empty-state">Run a comparison to evaluate trend, momentum and breakout rule sets.</p></div>
  </section>
  <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">MODEL VALIDATION</p><h3>WALK-FORWARD SCORE CALIBRATION</h3></div><span id="calibrationStatus">NOT RUN</span></div>
+  <p class="helper-text">Chronological training/holdout evaluation of historical model-score buckets. Empirical holdout hit rates appear only when each bucket has enough samples. Scores are not probabilities.</p>
+  <button type="button" class="primary-button" id="runCalibrationButton">RUN OUT-OF-SAMPLE CALIBRATION</button>
+  <p class="helper-text" id="calibrationSummary">No calibration has been run for the selected instrument, timeframe and expiry.</p>
+  <div id="calibrationBuckets"><p class="empty-state">Run calibration to inspect held-out score buckets.</p></div>
+ </section>
+ <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">METHODOLOGY</p><h3>WHAT IS TESTED</h3></div></div>
   <div class="settings-row"><strong>Trend continuation</strong><p class="helper-text">EMA 9/21 alignment with RSI confirmation.</p></div>
   <div class="settings-row"><strong>Momentum confirmation</strong><p class="helper-text">RSI extremes with the latest completed candle direction.</p></div>
@@ -351,6 +358,7 @@
 <script src="entry-timing.js"></script>
 <script src="pre-advance-engine.js"></script>
 <script src="signal-quality.js"></script>
+<script src="calibration-engine.js"></script>
 <script src="strategy-lab.js"></script>
 <script src="scanner-engine.js"></script>
 <script src="backtest-engine.js"></script>
