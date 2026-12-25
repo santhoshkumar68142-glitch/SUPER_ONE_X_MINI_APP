@@ -281,3 +281,8 @@ Current broker-feed status remains NOT VERIFIED. Quotex/Pocket Option regular an
 - Signal quality gates require a fresh Binance LIVE stream, at least 40 completed candles, the checkpoint/final-check/entry observation phase and the user's minimum model score.
 - The multi-timeframe scanner evaluates completed Binance Spot candles across 1m, 5m, 15m, 1h, 4h and 1d. It ranks spot-market research conditions and does not validate a broker quote.
 - Alerts Centre shows locally recorded qualifying events. Device notifications require permission and an active Mini App session; background notification delivery is not guaranteed.
+
+
+15. Timing and quality safeguards
+
+Pre-advance EMA50 requires at least 50 valid completed candles. Relative volume is measured against the preceding 20 completed candles. A zero-movement RSI lookback is treated as neutral. Entry timing rejects future and expired candle windows, with an observation window strictly shorter than five seconds. Binary expiry values are limited to 1, 2, 3, 5 and 10 minutes. Displayed model scores are confluence scores, not calibrated win probabilities.
