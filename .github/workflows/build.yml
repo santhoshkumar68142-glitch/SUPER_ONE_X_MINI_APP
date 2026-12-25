@@ -35,6 +35,7 @@ jobs:
           node --check frontend/app.js
           node --check frontend/data-providers.js
           node --check frontend/scanner-engine.js
+          node --check frontend/backtest-engine.js
 
       - name: Build Telegram Mini App
         run: npm run build
