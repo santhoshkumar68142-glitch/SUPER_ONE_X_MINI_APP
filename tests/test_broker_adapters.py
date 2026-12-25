@@ -76,7 +76,8 @@ class FakeQuotex:
 
 
 @pytest.mark.asyncio
-async def test_quotex_catalogue_separates_provider_returned_books():
+async def test_quotex_catalogue_separates_provider_returned_books(monkeypatch):
+    monkeypatch.setenv("QX_IS_DEMO", "true")
     provider = QuotexProvider(client=FakeQuotex())
     await provider.connect()
     regular = await provider.get_catalogue("regular")
@@ -462,3 +463,29 @@ async def test_pocket_option_rejects_empty_active_catalogue_and_closes(monkeypat
     assert provider.connected is False
     assert provider.authenticated is False
 
+
+
+@pytest.mark.parametrize("demo_flag", ["false", "0", "no", ""])
+@pytest.mark.asyncio
+async def test_quotex_rejects_missing_or_live_mode_before_client_connect(monkeypatch, demo_flag):
+    monkeypatch.setenv("QX_IS_DEMO", demo_flag)
+    fake = FakeQuotex()
+    provider = QuotexProvider(client=fake)
+    with pytest.raises(RuntimeError, match="Quotex demo mode is mandatory"):
+        await provider.connect()
+    assert fake.closed is False
+
+
+def test_registry_requires_explicit_quotex_demo_flag(monkeypatch):
+    from backend.broker_feed.registry import ProviderRegistry
+
+    monkeypatch.setenv("QX_EMAIL", "demo@example.invalid")
+    monkeypatch.setenv("QX_PASSWORD", "test-only")
+    monkeypatch.delenv("QX_IS_DEMO", raising=False)
+    assert ProviderRegistry.configured("quotex") is False
+
+    monkeypatch.setenv("QX_IS_DEMO", "false")
+    assert ProviderRegistry.configured("quotex") is False
+
+    monkeypatch.setenv("QX_IS_DEMO", "true")
+    assert ProviderRegistry.configured("quotex") is True
