@@ -472,14 +472,12 @@ function recoverStaleSocket(reason) {
   setConnection(false, "DATA STALE");
   setText("signalReason", reason);
   const socket = state.socket;
+  scheduleSocketReconnect(reason);
   if (socket) {
     try { socket.close(); } catch (error) {
       console.warn("Stale socket close failed:", error);
-      state.socket = null;
-      scheduleSocketReconnect(reason);
+      if (state.socket === socket) state.socket = null;
     }
-  } else {
-    scheduleSocketReconnect(reason);
   }
 }
 
