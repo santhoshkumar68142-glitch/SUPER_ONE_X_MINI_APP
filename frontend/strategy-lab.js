@@ -22,7 +22,7 @@
       else losses -= change;
     }
     if (losses === 0) return gains === 0 ? 50 : 100;
-    return 100 - 1 / (1 + (gains / period) / (losses / period));
+    return 100 - 100 / (1 + (gains / period) / (losses / period));
   }
 
   function directionFor(name, history) {
