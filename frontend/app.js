@@ -825,8 +825,10 @@ function updateSignalAnalysis() {
     ". Scores are based on completed candles."
   );
 
-  updatePreCandleDisplay(analysis);\n  renderEntryTiming(analysis, timing);
-  renderICTDiagnostics(state.candles.filter(c=>c.closed));\n  window.dispatchEvent(new CustomEvent("super-one:analysis", { detail: {
+  updatePreCandleDisplay(analysis);
+  renderEntryTiming(analysis, timing);
+  renderICTDiagnostics(state.candles.filter(c=>c.closed));
+  window.dispatchEvent(new CustomEvent("super-one:analysis", { detail: {
     direction: displayDirection, score: analysis.score, phase: timing.phase,
     symbol: state.symbol, timeframe: state.interval,
     candleTime: state.candles[state.candles.length - 1]?.time ?? null,
@@ -1023,7 +1025,8 @@ function renderScannerResults(result) {
     return;
   }
 
-  const rankedRows=window.SUPER_ONE_PAIR_RANKING?window.SUPER_ONE_PAIR_RANKING.rank(result.rows):result.rows;\n  rankedRows.forEach((item) => {
+  const rankedRows=window.SUPER_ONE_PAIR_RANKING?window.SUPER_ONE_PAIR_RANKING.rank(result.rows):result.rows;
+  rankedRows.forEach((item) => {
     const row = document.createElement("div");
     row.className = "scanner-result-row";
     row.style.display = "grid";
