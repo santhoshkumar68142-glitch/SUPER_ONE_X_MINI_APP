@@ -273,3 +273,11 @@ Optional Cloudflare Worker exposes /health and protected /telegram-alert. Config
 All these engines operate on supported public Spot candle data. Their scores and labels are research heuristics, not calibrated probabilities, broker quotes, institutional order-flow evidence or proof of profitability. The live entry timing helper requires a fresh verified LIVE stream and does not authorize an entry on REST snapshots.
 
 Current broker-feed status remains NOT VERIFIED. Quotex/Pocket Option regular and OTC instruments must remain unavailable until their exact feeds are independently verified.
+
+
+14. Current signal quality and pre-advance modules
+
+- Pre-advance model evaluates completed candle EMA alignment, momentum, RSI zone and relative volume. It returns a direction label and heuristic score, not a probability.
+- Signal quality gates require a fresh Binance LIVE stream, at least 40 completed candles, the checkpoint/final-check/entry observation phase and the user's minimum model score.
+- The multi-timeframe scanner evaluates completed Binance Spot candles across 1m, 5m, 15m, 1h, 4h and 1d. It ranks spot-market research conditions and does not validate a broker quote.
+- Alerts Centre shows locally recorded qualifying events. Device notifications require permission and an active Mini App session; background notification delivery is not guaranteed.
