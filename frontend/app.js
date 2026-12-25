@@ -398,6 +398,7 @@ function receiveLiveCandle(candle) {
     }
 
     state.candles.push(candle);
+    activatePaperSignal(candle);
 
     if (state.candles.length > CONFIG.HISTORY_LIMIT) {
       state.candles.shift();
@@ -895,6 +896,7 @@ function loadSavedHistory() {
     state.history = [];
   }
 
+  state.pendingPaperSignal = state.history.find(item => item && item.result === "PENDING" && ["WAITING_ENTRY", "ACTIVE"].includes(item.status)) || null;
   renderHistory();
   renderPerformance();
 }
@@ -910,28 +912,76 @@ function saveHistory() {
   }
 }
 
-function recordSignal(analysis, candle) {
-  if (
-    analysis.direction === "WAIT" ||
-    state.lastSignalCandleTime === candle.time
-  ) {
-    return;
+function cancelPendingPaperSignal(reason) {
+  const pending = state.pendingPaperSignal;
+  if (!pending) return;
+  const record = state.history.find(item => item.id === pending.id);
+  if (record) {
+    record.status = "CANCELLED";
+    record.result = "CANCELLED";
+    record.cancelReason = reason;
   }
+  state.pendingPaperSignal = null;
+  saveHistory();
+  renderHistory();
+  renderPerformance();
+}
+
+function recordSignal(analysis, candle) {
+  if (!window.SUPER_ONE_PAPER_TRACKER || !candle || state.pendingPaperSignal ||
+      state.lastSignalCandleTime === candle.time) return;
+
+  const mtfFresh = state.mtfSignalResult &&
+    state.mtfSignalResult.symbol === state.symbol &&
+    Date.now() - state.mtfSignalResult.checkedAt <= 120000;
+  const mtfConfirmed = Boolean(mtfFresh &&
+    state.mtfSignalResult.direction === analysis.direction);
+  const timeframeSeconds = getIntervalMilliseconds() / 1000;
+  const minimumScore = window.SUPER_ONE_SETTINGS?.get().minimumScore ?? 60;
+  const eligibility = window.SUPER_ONE_PAPER_TRACKER.validateSignal({
+    analysis,
+    feedStatus: state.provider === "binance" && state.connected ? "LIVE" : "SNAPSHOT",
+    feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
+    candleCount: state.candles.filter(item => item.closed).length,
+    mtfConfirmed,
+    minimumScore,
+    candle,
+    expirySeconds: state.expirySeconds,
+    timeframeSeconds
+  });
+  if (!eligibility.approved) return;
+
+  const signal = window.SUPER_ONE_PAPER_TRACKER.createSignal({
+    id: String(candle.time) + state.symbol + state.interval,
+    symbol: state.symbol,
+    timeframe: state.interval,
+    direction: analysis.direction,
+    score: analysis.score,
+    candle,
+    expirySeconds: state.expirySeconds,
+    timeframeSeconds
+  });
+  if (!signal) return;
 
   state.lastSignalCandleTime = candle.time;
-
-  state.pendingPaperSignal = {
-    id: String(candle.time) + state.symbol,
-    time: candle.time,
-    symbol: state.symbol,
-    direction: analysis.direction,
-    entryPrice: candle.close,
-    result: "PENDING"
-  };
-
-  state.history.unshift(state.pendingPaperSignal);
+  state.pendingPaperSignal = signal;
+  state.history.unshift(signal);
   state.history = state.history.slice(0, CONFIG.MAX_HISTORY_RECORDS);
+  saveHistory();
+  renderHistory();
+  renderPerformance();
+}
 
+function activatePaperSignal(candle) {
+  if (!state.pendingPaperSignal || !window.SUPER_ONE_PAPER_TRACKER) return;
+  const updated = window.SUPER_ONE_PAPER_TRACKER.activateSignal(
+    state.pendingPaperSignal,
+    { ...candle, symbol: state.symbol, timeframe: state.interval }
+  );
+  if (updated === state.pendingPaperSignal) return;
+  state.pendingPaperSignal = updated.status === "ACTIVE" ? updated : null;
+  const record = state.history.find(item => item.id === updated.id);
+  if (record) Object.assign(record, updated);
   saveHistory();
   renderHistory();
   renderPerformance();
@@ -939,34 +989,15 @@ function recordSignal(analysis, candle) {
 
 function evaluatePaperSignal(candle) {
   const pending = state.pendingPaperSignal;
-
-  if (!pending || candle.time <= pending.time) return;
-
-  let result = "DRAW";
-
-  if (
-    pending.direction === "CALL" &&
-    candle.close > pending.entryPrice
-  ) {
-    result = "WIN";
-  } else if (
-    pending.direction === "PUT" &&
-    candle.close < pending.entryPrice
-  ) {
-    result = "WIN";
-  } else if (candle.close !== pending.entryPrice) {
-    result = "LOSS";
-  }
-
-  const record = state.history.find((item) => item.id === pending.id);
-
-  if (record) {
-    record.result = result;
-    record.exitPrice = candle.close;
-  }
-
+  if (!pending || !window.SUPER_ONE_PAPER_TRACKER) return;
+  const evaluation = window.SUPER_ONE_PAPER_TRACKER.evaluateSignal(
+    pending,
+    { ...candle, symbol: state.symbol, timeframe: state.interval }
+  );
+  if (!evaluation.completed) return;
   state.pendingPaperSignal = null;
-
+  const record = state.history.find(item => item.id === pending.id);
+  if (record) Object.assign(record, evaluation.signal);
   saveHistory();
   renderHistory();
   renderPerformance();
@@ -1429,6 +1460,7 @@ async function changeInstrument(symbol) {
     showNotice("Select an instrument from the verified provider catalogue.");
     return;
   }
+  cancelPendingPaperSignal("Instrument or chart timeframe changed before paper expiry.");
   state.symbol = symbol;
   state.mtfSignalResult = null;
   setText("selectedMtfDirection", "WAIT");
@@ -1437,7 +1469,6 @@ async function changeInstrument(symbol) {
   setText("selectedMtfDetail", "Waiting for selected-pair timeframe confirmation.");
   setText("backtestAsset", "Selected instrument: " + symbol);
   state.candles = [];
-  state.pendingPaperSignal = null;
   state.lastSignalCandleTime = null;
   state.lastMessageTime = null;
   stopSocket();
