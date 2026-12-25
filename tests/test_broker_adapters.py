@@ -234,3 +234,28 @@ async def test_pocket_adapter_rejects_malformed_collector_candle(monkeypatch):
     with pytest.raises(ValueError, match="Malformed OHLC"):
         await provider.get_candles("EURUSD", "1m", 10)
     await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_rejects_live_account_mode_before_connect(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "false")
+    fake = FakePocket()
+    provider = PocketOptionProvider(client=fake, collector=object(), asset_factory=lambda x: x)
+    with pytest.raises(RuntimeError, match="live-account mode is disabled"):
+        await provider.connect()
+    assert fake.disconnected is False
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_rejects_non_demo_endpoint_before_connect(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    monkeypatch.setenv("PO_REGION", "wss://api-eu.po.market")
+    fake = FakePocket()
+    provider = PocketOptionProvider(client=fake, collector=object(), asset_factory=lambda x: x)
+    with pytest.raises(RuntimeError, match="demo-api-"):
+        await provider.connect()
+    assert fake.disconnected is False
