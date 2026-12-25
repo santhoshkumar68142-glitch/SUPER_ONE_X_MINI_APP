@@ -562,3 +562,26 @@ def test_registry_requires_explicit_pocket_option_demo_flag(monkeypatch):
     assert ProviderRegistry.configured("pocket_option") is False
     monkeypatch.setenv("PO_IS_DEMO", "true")
     assert ProviderRegistry.configured("pocket_option") is True
+
+
+def test_pocket_history_normalizer_accepts_documented_open_high_low_close_order():
+    from backend.broker_feed.providers.pocket_option import _normalize_history_candle
+    candle = _normalize_history_candle(
+        [1800000000, 1.10, 1.25, 1.00, 1.20],
+        broker="pocket_option", book="regular",
+        symbol="EURUSD", timeframe="1m",
+    )
+    assert candle["open"] == 1.10
+    assert candle["high"] == 1.25
+    assert candle["low"] == 1.00
+    assert candle["close"] == 1.20
+
+
+def test_pocket_history_normalizer_rejects_invalid_or_ambiguous_ohlc_order():
+    from backend.broker_feed.providers.pocket_option import _normalize_history_candle
+    with pytest.raises(ValueError, match="no valid OHLC ordering"):
+        _normalize_history_candle(
+            [1800000000, 1.10, 1.00, 1.25, 1.20],
+            broker="pocket_option", book="regular",
+            symbol="EURUSD", timeframe="1m",
+        )
