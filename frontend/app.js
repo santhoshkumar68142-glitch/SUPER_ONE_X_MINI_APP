@@ -1087,7 +1087,7 @@ function renderScannerResults(result) {
     const suitability = document.createElement("span");
     suitability.textContent = item.direction === "UNAVAILABLE"
       ? "--"
-      : item.suitability + "/100";
+      : (Number.isFinite(item.rankScore) ? item.rankScore : item.suitability) + "/100";
     suitability.style.textAlign = "right";
 
     row.append(symbol, direction, suitability);
