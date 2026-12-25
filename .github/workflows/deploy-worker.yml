@@ -34,6 +34,12 @@ jobs:
       - name: Verify production bundles
         run: npm run verify:build
 
+      - name: Explain deployment is disabled
+        if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED != 'true' }}
+        run: |
+          echo "Cloudflare deployment is disabled."
+          echo "Set repository Actions variable CLOUDFLARE_DEPLOY_ENABLED=true and configure the required repository secrets to enable deployment."
+
       - name: Check required deployment secrets
         if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
         env:
