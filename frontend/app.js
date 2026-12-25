@@ -2021,14 +2021,16 @@ async function changeInstrument(symbol) {
   setText("candleOpen", "--"); setText("candleHigh", "--"); setText("candleLow", "--"); setText("candleClose", "--");
   setConnection(false, "LOADING DATA");
   await loadCandles();
-  if (!state.candles.length || (state.market !== "crypto" && !isBrokerProvider())) return;
   if (isBrokerProvider()) {
     setText("selectedMtfStatus", "BROKER DATA · UNVERIFIED");
-    setText("selectedMtfDetail", "Broker candles are displayed for research. Signals remain WAIT until terminal price comparison is completed.");
+    setText("selectedMtfDetail", state.candles.length
+      ? "Broker candles are displayed for research. Signals remain WAIT until terminal price comparison is completed."
+      : "Waiting for the broker stream to build enough candles. The feed will be checked again automatically.");
     setConnection(false, "BROKER DATA NOT VERIFIED");
     startBrokerPolling(symbol);
     return;
   }
+  if (!state.candles.length || state.market !== "crypto") return;
   if (state.provider === "binance") {
     connectSocket();
     runSelectedPairMTF();
