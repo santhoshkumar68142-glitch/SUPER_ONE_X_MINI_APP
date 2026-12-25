@@ -317,3 +317,16 @@ Decision:
 - The expiry optimizer selects a strategy/expiry combination on an earlier candle segment and evaluates only that selected combination on a later holdout segment. Compatible expiries depend on the selected candle timeframe.
 - Current candle feeds do not contain broker tick-level entry prices. Therefore the app does not claim to optimize intrabar entry delay; its backtests use the next candle open and exact expiry candle close.
 - These historical evaluations use Binance Spot reference candles until a broker-specific feed has been verified. They do not model broker payout, spread, fees, latency or execution.
+
+
+19. Open-source broker adapter research (25 December 2026)
+
+- Quotex candidate: cleitonleonel/pyquotex (MIT, Python >=3.12) provides an unofficial WebSocket client and candle/history helpers. The user's referenced usmanch96/quotex-historical-data repository is MIT and contains a patched PyQuotex historical downloader with candle-gap validation. These libraries require a server-side broker login/session and may be disrupted by undocumented protocol or login-challenge changes.
+- Pocket Option candidate: ALSHAWAFI/pocket-option-api (MIT) provides an async Socket.IO client, typed asset and price events, candle-related events, reconnection and heartbeat support. It requires a session ID and user ID. Its README explicitly says the protocol is undocumented and may change without notice.
+- The older Sudip-T/pocketoption-api wrapper was evaluated but is not the preferred Pocket Option adapter.
+- These are unofficial open-source clients, not official broker APIs. Their existence does not prove feed accuracy, full instrument coverage or continuous availability.
+- Implementation decision: create a separate read-only Python FastAPI gateway because the existing Cloudflare Worker is a static/JS Worker and cannot host these Python socket libraries as-is. Only allowlisted catalogue, candle and live-price methods may be exposed; all order/account/trade methods remain excluded.
+- Keep Quotex regular/OTC and Pocket Option regular/OTC books separate. Do not hardcode fallback symbols or assume symbol IDs are portable. Only show provider-returned instruments.
+- Credentials must be server-side environment secrets; never place passwords, session IDs, cookies or API keys in the frontend, Git history or chat.
+- Broker feed status remains NOT VERIFIED until authentication, dynamic catalogue, OHLC/time alignment, freshness, reconnect handling and direct comparison against the matching broker terminal all pass. Until then broker-specific signal/entry gates remain blocked.
+- See BROKER_FEED_ADAPTER_PLAN.md for the implementation sequence and acceptance gates.
