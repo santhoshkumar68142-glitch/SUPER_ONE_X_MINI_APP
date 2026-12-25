@@ -1,9 +1,6 @@
 "use strict";
 
-/*
- * SUPER ONE X — expiry-aware strategy comparison laboratory.
- * Historical candle simulation only; not broker execution or payout modelling.
- */
+/* SUPER ONE X — expiry-aware strategy comparison laboratory. */
 (() => {
   const SUPPORTED_EXPIRIES = [60, 120, 180, 300, 600];
   const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -25,7 +22,7 @@
       else losses -= change;
     }
     if (losses === 0) return gains === 0 ? 50 : 100;
-    return 100 - 100 / (1 + (gains / period) / (losses / period));
+    return 100 - 1 / (1 + (gains / period) / (losses / period));
   }
 
   function directionFor(name, history) {
@@ -51,15 +48,24 @@
     return "WAIT";
   }
 
-  function score(trades) {
+  function summarize(trades) {
     const wins = trades.filter(t => t.result === "WIN").length;
     const losses = trades.filter(t => t.result === "LOSS").length;
     const draws = trades.filter(t => t.result === "DRAW").length;
     const decided = wins + losses;
+    let equity = 0, peak = 0, maxDrawdown = 0;
+    for (const trade of trades) {
+      if (trade.result === "WIN") equity += 1;
+      else if (trade.result === "LOSS") equity -= 1;
+      peak = Math.max(peak, equity);
+      maxDrawdown = Math.max(maxDrawdown, peak - equity);
+    }
     return {
       trades: trades.length, wins, losses, draws,
       winRate: decided ? wins / decided * 100 : null,
-      results: trades.slice(-20).reverse()
+      netUnits: wins - losses,
+      maxDrawdownUnits: maxDrawdown,
+      results: trades.slice(-12).reverse()
     };
   }
 
@@ -83,11 +89,9 @@
     const expiryCandles = expirySeconds / timeframeSeconds;
 
     for (let i = 50; i + expiryCandles < candles.length; i++) {
-      const entryIndex = i + 1;
-      const targetIndex = i + expiryCandles;
+      const entryIndex = i + 1, targetIndex = i + expiryCandles;
       const signal = candles[i], entry = candles[entryIndex], target = candles[targetIndex];
       if (target.time - signal.time !== expirySeconds || entry.time - signal.time !== timeframeSeconds) continue;
-
       let contiguous = true;
       for (let j = entryIndex; j <= targetIndex; j++) {
         if (candles[j].time - candles[j - 1].time !== timeframeSeconds) { contiguous = false; break; }
@@ -109,10 +113,20 @@
       }
     }
 
+    const summaries = names.map(name => ({ name, ...summarize(trades[name]) }));
+    const ranked = summaries.slice().sort((a, b) =>
+      b.netUnits - a.netUnits ||
+      (b.winRate ?? -1) - (a.winRate ?? -1) ||
+      a.maxDrawdownUnits - b.maxDrawdownUnits ||
+      b.trades - a.trades
+    );
+    const rankByName = new Map(ranked.map((item, index) => [item.name, index + 1]));
+    const strategies = summaries.map(item => ({ ...item, rank: rankByName.get(item.name) }));
     return {
       candlesTested: candles.length, expirySeconds, timeframeSeconds,
-      strategies: names.map(name => ({ name, ...score(trades[name]) })),
-      note: "Signals use completed history; entry is the next candle open and outcome is measured at the exact selected expiry candle close. Missing or non-contiguous target candles are skipped. No broker payout, execution, fees, spread, slippage or out-of-sample validation."
+      ranking: ranked.map(item => ({ name: item.name, rank: rankByName.get(item.name), netUnits: item.netUnits, winRate: item.winRate, trades: item.trades })),
+      strategies,
+      note: "Signals use completed history; entry is the next candle open and outcome is measured at the exact selected expiry candle close. Missing or non-contiguous target candles are skipped. Net units count each WIN as +1 and LOSS as -1, with DRAW as 0; this is not broker payout or account drawdown. No broker payout, execution, fees, spread, slippage or out-of-sample validation."
     };
   }
 
