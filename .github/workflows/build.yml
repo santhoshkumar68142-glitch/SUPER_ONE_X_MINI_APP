@@ -30,7 +30,7 @@ jobs:
           pip install -r backend/broker_feed/requirements.txt
 
       - name: Run broker gateway tests
-        run: pytest -q tests/test_broker_feed.py
+        run: pytest -q tests/test_broker_feed.py tests/test_broker_adapters.py
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
