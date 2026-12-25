@@ -205,7 +205,7 @@ function hideChartPlaceholder() {
 
 /* VERIFIED MARKET CATALOGUE */
 
-async async function loadMarketCatalogue() {
+async function loadMarketCatalogue() {
   const selector = $("assetSelect");
   if (!selector) return;
   selector.innerHTML = '<option value="">Loading instruments...</option>';
@@ -278,7 +278,7 @@ function normalizeKline(row) {
   };
 }
 
-async async function loadCandles() {
+async function loadCandles() {
   if (!state.symbol || state.market !== "crypto") return;
   const requestId = ++state.requestNumber;
   state.loading = true;
@@ -1037,7 +1037,7 @@ function renderScannerResults(result) {
   );
 }
 
-async async function runMarketScan() {
+async function runMarketScan() {
   if (state.provider !== "binance") {
     setText("scannerStatus", "SOURCE UNAVAILABLE");
     setText("scannerMeta", "The current scanner is Binance Spot-only. Coinbase catalogue and chart snapshots are available, but Coinbase pair scanning is not yet implemented.");
@@ -1127,7 +1127,7 @@ function renderMultiTimeframeResults(result) {
   );
 }
 
-async async function runMultiTimeframeScan() {
+async function runMultiTimeframeScan() {
   const button = $("mtfScanButton");
   if (state.provider !== "binance") {
     setText("mtfStatus", "SOURCE UNAVAILABLE");
@@ -1205,7 +1205,7 @@ function renderBacktestResults(result) {
   });
 }
 
-async async function runHistoricalBacktest() {
+async function runHistoricalBacktest() {
   const button=$("runBacktestButton");
   const timeframe=$("backtestTimeframe")?.value||"1m";
   if(state.backtestBusy)return;
@@ -1236,7 +1236,7 @@ async async function runHistoricalBacktest() {
 
 /* INSTRUMENT AND TIMEFRAME */
 
-async async function changeInstrument(symbol) {
+async function changeInstrument(symbol) {
   if (!symbol || !state.supportedSymbols.includes(symbol)) {
     showNotice("Select an instrument from the verified provider catalogue.");
     return;
@@ -1272,7 +1272,7 @@ async async function changeInstrument(symbol) {
   }
 }
 
-async async function changeTimeframe(interval) {
+async function changeTimeframe(interval) {
   if (!INTERVALS[interval]) return;
   if (state.provider === "coinbase" && !["1m","5m","15m","1h","4h","1d"].includes(interval)) {
     showNotice("Coinbase does not provide " + interval + " candles. Choose 1m, 5m, 15m, 1h, 4h or 1d.");
