@@ -41,12 +41,22 @@
     else if(last.close<priorLow-tolerance){breakoutDirection="DOWN";breakout=volumeRatio>=1.3&&closePosition<=0.3?"VOLUME-BACKED CANDIDATE":"UNCONFIRMED CANDIDATE";}
     else if(last.high>priorHigh+tolerance&&last.close<=priorHigh){breakout="POSSIBLE UPSIDE FAKEOUT";breakoutDirection="UP";}
     else if(last.low<priorLow-tolerance&&last.close>=priorLow){breakout="POSSIBLE DOWNSIDE FAKEOUT";breakoutDirection="DOWN";}
+    const bullishPatterns=["LOWER PIN BAR","BULLISH ENGULFING","MORNING STAR CANDIDATE"];
+    const bearishPatterns=["UPPER PIN BAR","BEARISH ENGULFING","EVENING STAR CANDIDATE"];
+    let bullishVotes=patterns.filter(p=>bullishPatterns.includes(p)).length;
+    let bearishVotes=patterns.filter(p=>bearishPatterns.includes(p)).length;
+    if(breakout==="VOLUME-BACKED CANDIDATE"||breakout==="UNCONFIRMED CANDIDATE"){
+      if(breakoutDirection==="UP")bullishVotes++;
+      if(breakoutDirection==="DOWN")bearishVotes++;
+    } else if(breakout==="POSSIBLE UPSIDE FAKEOUT")bearishVotes++;
+    else if(breakout==="POSSIBLE DOWNSIDE FAKEOUT")bullishVotes++;
+    const direction=bullishVotes>bearishVotes?"CALL":bearishVotes>bullishVotes?"PUT":"WAIT";
     const volumePoints=volumeRatio>=1.3?20:0;
     const patternPoints=patterns.length?20:0;
     const breakoutPoints=breakout==="VOLUME-BACKED CANDIDATE"?40:breakout.includes("FAKEOUT")?15:0;
     const levelPoints=supportTouches>=2||resistanceTouches>=2?20:0;
     const score=Math.min(100,patternPoints+breakoutPoints+levelPoints+volumePoints);
-    return {ready:true,patterns,support,resistance,atr,volumeRatio:Number(volumeRatio.toFixed(2)),breakout,breakoutDirection,score,
+    return {ready:true,patterns,direction,bullishVotes,bearishVotes,support,resistance,atr,volumeRatio:Number(volumeRatio.toFixed(2)),breakout,breakoutDirection,score,
       method:"Completed-candle OHLCV heuristic. Breakout labels are candidates; later retest/continuation is not yet validated."};
   }
   window.SUPER_ONE_ADVANCED_PATTERNS=Object.freeze({analyse});
