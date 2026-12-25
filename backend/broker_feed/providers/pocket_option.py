@@ -85,10 +85,13 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
 
         @self.client.on.update_history_new_fast
         async def _on_history(event: Any) -> None:
-            symbol = str(_value(_value(event, "asset", ""), "value", _value(event, "asset", "")))
+            raw_asset = _value(event, "asset", "")
+            symbol = str(_value(raw_asset, "value", raw_asset))
+            period = int(_value(event, "period", 60) or 60)
+            history_key = f"{symbol}:{period}"
             history = _value(event, "history", []) or []
-            self._history[symbol] = list(history)
-            waiter = self._history_events.get(symbol)
+            self._history[history_key] = list(history)
+            waiter = self._history_events.get(history_key)
             if waiter:
                 waiter.set()
 
@@ -163,46 +166,61 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         period = TIMEFRAME_SECONDS[timeframe]
         asset = self.asset_factory(symbol)
         await self.client.emit.subscribe_to_asset(asset)
-        # Pocket Trader stores raw provider ticks and exposes get_candles() to
-        # aggregate them at the requested period. Its internal CandleBuilder is
-        # hard-wired to 60s when ticks are ingested, so asking its builder for
-        # 2m/3m/5m/10m creates an empty builder with no ticks. Prefer aggregation
-        # from the same authenticated provider tick store for every timeframe.
+        count = min(max(limit, 1), 1000)
+        history_key = f"{symbol}:{period}"
+        # Request the broker's own historical candles once per symbol/timeframe.
+        # The SDK emits update_history_new_fast asynchronously; live ticks are
+        # aggregated separately and take precedence for overlapping timestamps.
+        request_history = getattr(self.client.emit, "get_candles", None)
+        if history_key not in self._history and callable(request_history):
+            waiter = self._history_events.setdefault(history_key, asyncio.Event())
+            waiter.clear()
+            await request_history({"asset": symbol, "timeframe": period, "count": count})
+            try:
+                await asyncio.wait_for(waiter.wait(), timeout=8)
+            except asyncio.TimeoutError:
+                # A missing history response is not fabricated; live tick candles
+                # can still be returned and will warm up naturally.
+                pass
+
         storage = getattr(self.collector, "storage", None)
         if storage is None:
             raise RuntimeError("Pocket Option candle storage is unavailable")
-        count = min(max(limit, 1), 1000)
         aggregate = getattr(storage, "get_candles", None)
         if callable(aggregate):
-            candles = await aggregate(asset, timeframe=period, count=count)
+            live_candles = await aggregate(asset, timeframe=period, count=count)
         else:
             # Compatibility fallback for test doubles / older SDK builds.
             built = getattr(storage, "get_built_candles", None)
             if not callable(built):
                 raise RuntimeError("Pocket Option tick aggregation is unavailable")
-            candles = await built(asset, timeframe=period, count=count)
-            # The legacy builder is only populated from ticks at 60 seconds.
+            live_candles = await built(asset, timeframe=period, count=count)
             if period == 60:
                 builder_factory = getattr(storage, "get_candle_builder", None)
                 if callable(builder_factory):
                     builder = builder_factory(asset, timeframe=period)
                     current_candle = builder.get_current_candle()
                     if current_candle is not None:
-                        candles = [*candles, current_candle]
-        normalized = []
-        for candle in candles or []:
-            timestamp = _value(candle, "timestamp")
+                        live_candles = [*live_candles, current_candle]
+
+        # Normalize provider history first, then overlay the freshest tick-built
+        # candle for any timestamp shared by both sources.
+        normalized_by_timestamp: dict[int, dict[str, Any]] = {}
+        raw_candles = [*self._history.get(history_key, []), *(live_candles or [])]
+        for candle in raw_candles:
+            timestamp = _value(candle, "timestamp", _value(candle, "time"))
             if hasattr(timestamp, "timestamp"):
                 timestamp = timestamp.timestamp()
-            normalized.append(normalize_candle({
+            normalized = normalize_candle({
                 "timestamp": timestamp,
                 "open": _value(candle, "open"),
                 "high": _value(candle, "high"),
                 "low": _value(candle, "low"),
                 "close": _value(candle, "close"),
                 "volume": _value(candle, "volume", 0),
-            }, broker=self.broker, book=item["book"], symbol=symbol, timeframe=timeframe))
-        return validate_candles(normalized, timeframe=timeframe)
+            }, broker=self.broker, book=item["book"], symbol=symbol, timeframe=timeframe)
+            normalized_by_timestamp[normalized["timestamp"]] = normalized
+        return validate_candles(list(normalized_by_timestamp.values()), timeframe=timeframe)
 
     async def close(self) -> None:
         if self.client is not None:
