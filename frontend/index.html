@@ -238,8 +238,11 @@
   <div class="settings-row"><label for="backtestTimeframe">Backtest timeframe</label>
    <select id="backtestTimeframe"><option value="1m">1 minute</option><option value="3m">3 minutes</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1d">1 day</option></select>
   </div>
+  <div class="settings-row"><label for="backtestExpiry">Binary expiry</label>
+   <select id="backtestExpiry"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select>
+  </div>
   <p class="helper-text" id="backtestAsset">Selected instrument: waiting for market data.</p>
-  <button type="button" class="primary-button" id="runBacktestButton">RUN HISTORICAL BACKTEST</button>
+  <button type="button" class="primary-button" id="runBacktestButton">RUN EXPIRY-AWARE BACKTEST</button>
   <div class="performance-grid">
    <div><span>TRADES</span><strong id="backtestTrades">--</strong></div>
    <div><span>WINS</span><strong id="backtestWins">--</strong></div>
@@ -247,8 +250,8 @@
    <div><span>DRAWS</span><strong id="backtestDraws">--</strong></div>
    <div><span>WIN RATE</span><strong id="backtestWinRate">--%</strong></div>
   </div>
-  <p class="helper-text" id="backtestNote">Historical next-candle test. Broker payout, spread, fees, slippage and execution are not modelled.</p>
-  <div class="scanner-header"><span>ENTRY TIME</span><span>DIRECTION</span><span>RESULT</span></div>
+  <p class="helper-text" id="backtestNote">Entry is the next candle open; result is measured at the exact selected expiry close. Choose a timeframe that divides the expiry evenly. Broker payout, spread, fees, slippage and execution are not modelled.</p>
+  <div class="scanner-header"><span>ENTRY TIME</span><span>DIRECTION</span><span>EXPIRY RESULT</span></div>
   <div id="backtestRecentTrades"><p class="empty-state">Run a backtest to view historical outcomes.</p></div>
  </section>
  <section class="panel history-panel">
