@@ -260,3 +260,16 @@ A provider is approved only when:
 Device alerts are opt-in and require browser notification permission. Signal alerts are gated to fresh Binance Spot WebSocket data and are not emitted from Coinbase REST snapshots. Alerts are research notices, not broker prices or trade instructions.
 
 Optional Cloudflare Worker exposes /health and protected /telegram-alert. Configure TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID and ALERT_API_KEY as secrets and ALLOWED_ORIGINS as a comma-separated variable. Never put ALERT_API_KEY in a public frontend bundle.
+
+
+13. Current Implemented Research Engines
+
+- Strategy Lab compares trend continuation, momentum confirmation and volume breakout rules on completed Binance Spot candles.
+- Market Intelligence computes EMA, RSI, MACD line, ATR, volatility, support/resistance and candle-pattern heuristics.
+- ICT/SMC diagnostics identify candle-derived BOS/CHoCH candidates, swing levels, liquidity-sweep candidates, fair-value-gap candidates and displacement candles.
+- Pair suitability ranking combines the scanner's rule score, suitability score, 24-hour quote-volume tier and ATR volatility tier.
+- Entry timing monitor labels monitoring, checkpoint, final-check and first-five-second observation phases.
+
+All these engines operate on supported public Spot candle data. Their scores and labels are research heuristics, not calibrated probabilities, broker quotes, institutional order-flow evidence or proof of profitability. The live entry timing helper requires a fresh verified LIVE stream and does not authorize an entry on REST snapshots.
+
+Current broker-feed status remains NOT VERIFIED. Quotex/Pocket Option regular and OTC instruments must remain unavailable until their exact feeds are independently verified.
