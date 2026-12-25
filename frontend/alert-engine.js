@@ -53,7 +53,9 @@
 
   function deliverTelegram(detail) {
     if (typeof document === "undefined" || typeof fetch !== "function") return;
-    const endpoint = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim();
+    let endpoint = "";
+    try { endpoint = localStorage.getItem("super_one_worker_url") || ""; } catch {}
+    if (!endpoint) endpoint = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim() || "";
     const initData = window.Telegram?.WebApp?.initData;
     const status = document.getElementById("telegramDeliveryStatus");
     const note = document.getElementById("telegramDeliveryNote");
