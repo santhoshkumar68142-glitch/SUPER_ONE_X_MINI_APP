@@ -183,3 +183,52 @@ def test_pocket_asset_enum_uses_provider_wire_value_for_otc_classification():
     assert [(row["symbol"], row["book"]) for row in rows] == [
         ("EURUSD", "regular"), ("EURUSD_otc", "otc"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_pocket_collector_timeout_fails_closed(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    fake = FakePocket()
+    class SlowCollector:
+        async def collect_candles(self, *args, **kwargs):
+            await asyncio.sleep(1)
+            return []
+    provider = PocketOptionProvider(
+        client=fake, collector=SlowCollector(), asset_factory=lambda value: value,
+    )
+    await provider.connect()
+    await provider.get_catalogue("regular")
+    with pytest.raises(TimeoutError, match="live ticks"):
+        # Keep the test fast while exercising the bounded collector path.
+        import backend.broker_feed.providers.pocket_option as module
+        original = module.asyncio.wait_for
+        async def short_wait(awaitable, timeout):
+            return await original(awaitable, timeout=0.001)
+        monkeypatch.setattr(module.asyncio, "wait_for", short_wait)
+        await provider.get_candles("EURUSD", "1m", 10)
+    await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_pocket_adapter_rejects_malformed_collector_candle(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    fake = FakePocket()
+    class BadCollector:
+        async def collect_candles(self, *args, **kwargs):
+            from datetime import datetime, timezone
+            return [SimpleNamespace(
+                timestamp=datetime.fromtimestamp(1800000000, tz=timezone.utc),
+                open=1.2, high=1.1, low=1.0, close=1.15, volume=1,
+            )]
+    provider = PocketOptionProvider(
+        client=fake, collector=BadCollector(), asset_factory=lambda value: value,
+    )
+    await provider.connect()
+    await provider.get_catalogue("regular")
+    with pytest.raises(ValueError, match="Malformed OHLC"):
+        await provider.get_candles("EURUSD", "1m", 10)
+    await provider.close()
