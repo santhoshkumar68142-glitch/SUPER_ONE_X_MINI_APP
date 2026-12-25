@@ -53,3 +53,17 @@ test("unknown frontend routes fall through to the Cloudflare static asset bindin
   assert.equal(await response.text(), "app shell");
   assert.equal(requested, "/");
 });
+
+test("Telegram endpoint rejects HTTP 200 responses without a valid delivery receipt", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+  try {
+    const response = await worker.fetch(req(await signed(), payload), ENV);
+    const data = await response.json();
+    assert.equal(response.status, 502);
+    assert.equal(data.ok, false);
+    assert.match(data.error, /invalid delivery receipt/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
