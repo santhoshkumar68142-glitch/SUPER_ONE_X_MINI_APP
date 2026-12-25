@@ -286,3 +286,8 @@ Current broker-feed status remains NOT VERIFIED. Quotex/Pocket Option regular an
 15. Timing and quality safeguards
 
 Pre-advance EMA50 requires at least 50 valid completed candles. Relative volume is measured against the preceding 20 completed candles. A zero-movement RSI lookback is treated as neutral. Entry timing rejects future and expired candle windows, with an observation window strictly shorter than five seconds. Binary expiry values are limited to 1, 2, 3, 5 and 10 minutes. Displayed model scores are confluence scores, not calibrated win probabilities.
+
+
+16. Advanced price-action diagnostics
+
+Pattern, support/resistance, breakout and possible fakeout labels are calculated from completed Binance Spot OHLCV candles. ATR supplies a tolerance band; relative volume compares the latest completed candle with the prior 20 completed candles. Breakouts are labelled candidates, not confirmed continuation; later retest/continuation validation is not yet implemented. The optional price-action score is a heuristic ranking input only and is not a calibrated probability or broker-feed confirmation.
