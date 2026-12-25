@@ -106,7 +106,7 @@ function renderProviderHealth() {
   const report = healthApi.evaluate({
     candles: state.candles,
     timeframeMs: getIntervalMilliseconds(),
-    feedStatus: state.provider === "coinbase" ? "SNAPSHOT" : state.connected ? "LIVE" : "OFFLINE",
+    feedStatus: state.provider === "coinbase" ? "SNAPSHOT" : (state.feedStatus || "OFFLINE"),
     lastMessageTime: state.lastMessageTime,
     now: Date.now(),
     staleAfterMs: CONFIG.STALE_AFTER_MS
@@ -125,7 +125,12 @@ function renderProviderHealth() {
 
 function setConnection(connected, message) {
   state.connected = connected;
-  const snapshot = String(message).toUpperCase().includes("SNAPSHOT");
+  const statusMessage = String(message).toUpperCase();
+  state.feedStatus = connected ? "LIVE" :
+    statusMessage.includes("STREAM STARTING") || statusMessage.includes("WAITING FOR DATA") ? "CONNECTING" :
+    statusMessage.includes("SNAPSHOT") ? "SNAPSHOT" :
+    statusMessage.includes("STALE") ? "LIVE" : "OFFLINE";
+  const snapshot = statusMessage.includes("SNAPSHOT");
   setText("connectionStatus", message);
   setText("marketStatus", connected ? "LIVE" : snapshot ? "SNAPSHOT" : "OFFLINE");
   const dot = $("connectionDot");
