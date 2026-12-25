@@ -66,5 +66,5 @@ test("binary broker mode always clears stale crypto signals and displays WAIT un
   assert.ok(app.includes('setText("signalDirection", "WAIT")'));
   assert.ok(app.includes('setText("signalEngineStatus", "SIGNALS BLOCKED")'));
   assert.ok(app.includes("demo-terminal prices, timing and feed freshness are independently verified"));
-  assert.ok(app.includes('if (state.market !== "crypto") {\n    renderBrokerSignalsBlocked();'));
+  assert.ok(app.includes('if (isBrokerProvider() || state.market !== "crypto") {\n    renderBrokerSignalsBlocked();'));
 });
