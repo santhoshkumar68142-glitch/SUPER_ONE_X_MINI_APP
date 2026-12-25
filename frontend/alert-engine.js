@@ -52,6 +52,7 @@
   }
 
   function deliverTelegram(detail) {
+    if (typeof document === "undefined" || typeof fetch !== "function") return;
     const endpoint = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim();
     const initData = window.Telegram?.WebApp?.initData;
     const status = document.getElementById("telegramDeliveryStatus");
