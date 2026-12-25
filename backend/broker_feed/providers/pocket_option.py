@@ -134,13 +134,19 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         except asyncio.TimeoutError as exc:
             raise TimeoutError("Pocket Option did not return candle history") from exc
         raw = self._history.get(symbol, [])
-        normalized = [
-            normalize_candle(
+        normalized = []
+        for candle in raw:
+            # Pocket Trader's history model uses [timestamp, open, high, low, close].
+            if isinstance(candle, (list, tuple)) and len(candle) >= 5:
+                candle = {
+                    "timestamp": candle[0], "open": candle[1],
+                    "high": candle[2], "low": candle[3], "close": candle[4],
+                    "volume": candle[5] if len(candle) > 5 else 0,
+                }
+            normalized.append(normalize_candle(
                 candle, broker=self.broker, book=item["book"],
                 symbol=symbol, timeframe=timeframe,
-            )
-            for candle in raw
-        ]
+            ))
         return validate_candles(normalized, timeframe=timeframe)
 
     async def close(self) -> None:
