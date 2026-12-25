@@ -4,15 +4,39 @@ import fs from "node:fs";
 import path from "node:path";
 
 const html = fs.readFileSync("frontend/index.html", "utf8");
+const main = fs.readFileSync("frontend/main.js", "utf8");
 const config = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8"));
 
-test("every local script and stylesheet referenced by the Mini App exists", () => {
-  const scripts = html.split("<script src=").slice(1).map(part => part.split('"')[1]).filter(Boolean);
-  const localScripts = scripts.filter(src => !src.startsWith("http://") && !src.startsWith("https://"));
-  for (const src of localScripts) {
-    assert.ok(fs.existsSync(path.join("frontend", src)), "Missing frontend script: " + src);
-  }
+test("Vite HTML points to the module entry and required styles", () => {
+  assert.ok(html.includes('src="./main.js"'));
+  assert.ok(fs.existsSync("frontend/main.js"));
   assert.ok(fs.existsSync("frontend/style.css"));
+});
+
+test("every imported frontend module exists", () => {
+  const imports = main.split("\n")
+    .filter(line => line.startsWith('import "'))
+    .map(line => line.slice(8, -2));
+  assert.ok(imports.length >= 18);
+  for (const src of imports) {
+    assert.ok(fs.existsSync(path.join("frontend", src)), "Missing frontend module: " + src);
+  }
+});
+
+test("dependent engines load before the main application module", () => {
+  const imports = main.split("\n");
+  const appIndex = imports.indexOf('import "./app.js";');
+  assert.ok(appIndex > 0);
+  for (const module of [
+    "data-providers.js",
+    "alert-engine.js",
+    "calibration-engine.js",
+    "strategy-lab.js",
+    "backtest-engine.js"
+  ]) {
+    const index = imports.indexOf('import "./' + module + '";');
+    assert.ok(index >= 0 && index < appIndex, module + " must load before app.js");
+  }
 });
 
 test("required strategy, calibration, alert and settings controls are present", () => {
@@ -26,19 +50,6 @@ test("required strategy, calibration, alert and settings controls are present", 
     "providerHealthStatus"
   ]) {
     assert.ok(html.includes('id="' + id + '"'), "Missing UI control: " + id);
-  }
-});
-
-test("dependent engines load before the main application script", () => {
-  for (const script of [
-    "data-providers.js",
-    "alert-engine.js",
-    "calibration-engine.js",
-    "strategy-lab.js",
-    "backtest-engine.js"
-  ]) {
-    assert.ok(html.indexOf(script) >= 0 && html.indexOf(script) < html.indexOf('src="app.js"'),
-      script + " must load before app.js");
   }
 });
 
