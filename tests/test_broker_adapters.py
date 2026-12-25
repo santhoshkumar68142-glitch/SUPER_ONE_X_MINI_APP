@@ -114,13 +114,8 @@ class FakePocketEmit:
             SimpleNamespace(id=2, asset="EURUSD_otc", label="EUR/USD OTC", type="currency", is_active=True),
         ])
 
-    async def get_candles(self, payload):
-        assert payload["asset"] == "EURUSD"
-        await self.client.on.handlers["update_history_new_fast"](
-            SimpleNamespace(asset="EURUSD", history=[
-                [1800000000, 1.1, 1.2, 1.0, 1.15, 12],
-            ])
-        )
+    async def subscribe_to_asset(self, asset):
+        assert asset == "EURUSD"
 
 
 class FakePocket:
@@ -145,7 +140,16 @@ async def test_pocket_option_uses_live_asset_metadata_and_history_only(monkeypat
     monkeypatch.setenv("PO_UID", "123")
     monkeypatch.setenv("PO_IS_DEMO", "true")
     fake = FakePocket()
-    provider = PocketOptionProvider(client=fake)
+    class FakeCollector:
+        async def collect_candles(self, asset, timeframe, count, use_cache):
+            from datetime import datetime, timezone
+            return [SimpleNamespace(
+                timestamp=datetime.fromtimestamp(1800000000, tz=timezone.utc),
+                open=1.1, high=1.2, low=1.0, close=1.15, volume=12,
+            )]
+    provider = PocketOptionProvider(
+        client=fake, collector=FakeCollector(), asset_factory=lambda value: value,
+    )
     await provider.connect()
     regular = await provider.get_catalogue("regular")
     otc = await provider.get_catalogue("otc")
