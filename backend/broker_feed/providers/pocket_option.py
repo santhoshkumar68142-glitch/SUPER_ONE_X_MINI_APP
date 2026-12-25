@@ -23,8 +23,10 @@ def _value(item: Any, key: str, default: Any = None) -> Any:
 class PocketOptionProvider(ReadOnlyBrokerProvider):
     broker = "pocket_option"
 
-    def __init__(self, client: Any | None = None):
+    def __init__(self, client: Any | None = None, collector: Any | None = None, asset_factory: Any | None = None):
         self.client = client
+        self.collector = collector
+        self.asset_factory = asset_factory
         self.connected = False
         self.authenticated = False
         self._auth_event = asyncio.Event()
@@ -44,6 +46,15 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
             except ImportError as exc:
                 raise RuntimeError("Install the pinned broker adapter requirements") from exc
             self.client = PocketOptionClient(reconnection=True)
+        if self.collector is None:
+            try:
+                from pocket_trader import Asset, FastCandleCollector
+            except ImportError as exc:
+                raise RuntimeError("Install the pinned broker adapter requirements") from exc
+            self.asset_factory = self.asset_factory or Asset
+            self.collector = FastCandleCollector(self.client)
+        elif self.asset_factory is None:
+            self.asset_factory = lambda value: value
 
         @self.client.on.success_auth
         async def _on_auth(_event: Any) -> None:
@@ -123,30 +134,26 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         if item is None:
             raise ValueError("Symbol is not in the live Pocket Option catalogue")
         period = TIMEFRAME_SECONDS[timeframe]
-        waiter = asyncio.Event()
-        self._history_events[symbol] = waiter
-        self._history.pop(symbol, None)
-        await self.client.emit.get_candles({
-            "asset": symbol, "period": period, "count": min(max(limit, 1), 1000),
-        })
-        try:
-            await asyncio.wait_for(waiter.wait(), timeout=12)
-        except asyncio.TimeoutError as exc:
-            raise TimeoutError("Pocket Option did not return candle history") from exc
-        raw = self._history.get(symbol, [])
+        asset = self.asset_factory(symbol)
+        await self.client.emit.subscribe_to_asset(asset)
+        # Pocket Trader v2 builds candles from authenticated updateStream ticks.
+        # It does not expose a stable, documented historical-candle request API.
+        candles = await self.collector.collect_candles(
+            asset, timeframe=period, count=min(max(limit, 1), 1000), use_cache=False,
+        )
         normalized = []
-        for candle in raw:
-            # Pocket Trader's history model uses [timestamp, open, high, low, close].
-            if isinstance(candle, (list, tuple)) and len(candle) >= 5:
-                candle = {
-                    "timestamp": candle[0], "open": candle[1],
-                    "high": candle[2], "low": candle[3], "close": candle[4],
-                    "volume": candle[5] if len(candle) > 5 else 0,
-                }
-            normalized.append(normalize_candle(
-                candle, broker=self.broker, book=item["book"],
-                symbol=symbol, timeframe=timeframe,
-            ))
+        for candle in candles or []:
+            timestamp = _value(candle, "timestamp")
+            if hasattr(timestamp, "timestamp"):
+                timestamp = timestamp.timestamp()
+            normalized.append(normalize_candle({
+                "timestamp": timestamp,
+                "open": _value(candle, "open"),
+                "high": _value(candle, "high"),
+                "low": _value(candle, "low"),
+                "close": _value(candle, "close"),
+                "volume": _value(candle, "volume", 0),
+            }, broker=self.broker, book=item["book"], symbol=symbol, timeframe=timeframe))
         return validate_candles(normalized, timeframe=timeframe)
 
     async def close(self) -> None:
