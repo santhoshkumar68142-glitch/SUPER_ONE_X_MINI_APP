@@ -1,4 +1,5 @@
 import "./data-providers.js";
+import "./broker-feed-client.js";
 import "./data-health.js";
 import "./reconnect-policy.js";
 import "./rest-retry-policy.js";
