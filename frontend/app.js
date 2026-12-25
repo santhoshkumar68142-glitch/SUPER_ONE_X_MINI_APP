@@ -374,7 +374,7 @@ async function loadCandles() {
     updateLatestCandle();
     updateSignalAnalysis();
 
-    setConnection(true, "LIVE DATA");
+    setConnection(false, "HISTORICAL SNAPSHOT");
     setText("engineStatus", "ANALYZING");
     setText("signalEngineStatus", "RULE-BASED");
 
@@ -433,8 +433,8 @@ function connectSocket() {
   socket.onopen = () => {
     if (state.socket !== socket) return;
 
-    setConnection(true, "LIVE STREAM");
-    state.lastMessageTime = Date.now();
+    state.lastMessageTime = null;
+    setConnection(false, "STREAM CONNECTED · WAITING FOR DATA");
   };
 
   socket.onmessage = (event) => {
@@ -458,6 +458,7 @@ function connectSocket() {
       };
 
       state.lastMessageTime = Date.now();
+      setConnection(true, "LIVE STREAM");
       receiveLiveCandle(candle);
 
     } catch (error) {
