@@ -113,9 +113,14 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         await self.client.emit.get_assets()
         try:
             await asyncio.wait_for(self._assets_event.wait(), timeout=15)
-        except asyncio.TimeoutError:
-            # Authenticated socket without an asset catalogue is not a usable feed.
-            return True
+        except asyncio.TimeoutError as exc:
+            # An authenticated socket without a provider catalogue is not a usable
+            # market-data session. Tear it down so the registry can retry cleanly.
+            await self.close()
+            raise ConnectionError("Pocket Option asset catalogue was not received") from exc
+        if not self._catalogue:
+            await self.close()
+            raise ConnectionError("Pocket Option returned an empty active asset catalogue")
         return True
 
     def _normalize_assets(self, items: Any) -> list[dict[str, Any]]:
