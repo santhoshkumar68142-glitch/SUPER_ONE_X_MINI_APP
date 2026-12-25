@@ -1070,3 +1070,8 @@ select:focus {
 /* PROVIDER HEALTH */
 #providerHealthStatus{font-size:10px;letter-spacing:.7px;color:var(--muted)}
 #providerHealthIssues{overflow-wrap:anywhere}
+
+
+/* TELEGRAM WORKER URL CONTROL */
+#telegramWorkerUrl{display:block;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:9px;background:#080e1b;color:var(--text);outline:none}
+#telegramWorkerUrl:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(25,186,255,.08)}
