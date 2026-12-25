@@ -10,7 +10,7 @@
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 .page{display:none}.page.active{display:block}
-.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
+.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(7,minmax(66px,1fr));overflow-x:auto;scrollbar-width:thin;gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
 .nav-btn{border:0;background:transparent;color:#8292aa;padding:9px 2px;border-radius:9px;font-size:10px;font-weight:800}
 .nav-btn span{display:block;font-size:19px;margin-bottom:3px}
 .nav-btn.active{background:#12304a;color:#00e5ff}
@@ -39,6 +39,7 @@
  <button class="nav-btn" data-page="signals"><span>↗</span>SIGNALS</button>
  <button class="nav-btn" data-page="scanner"><span>⌕</span>SCANNER</button>
  <button class="nav-btn" data-page="intel"><span>⌁</span>INTEL</button>
+ <button class="nav-btn" data-page="strategy"><span>◎</span>STRATEGY</button>
  <button class="nav-btn" data-page="history"><span>▤</span>HISTORY</button>
  <button class="nav-btn" data-page="settings"><span>⚙</span>SETTINGS</button>
 </nav>
@@ -98,6 +99,7 @@
    <div class="signal-symbol" id="signalSymbol">—</div>
    <div><strong id="signalDirection">WAIT</strong><p id="signalDescription">Waiting for verified market analysis</p></div>
   </div>
+  <div class="settings-row expiry-control"><label for="binaryExpirySelect">BINARY EXPIRY (SEPARATE FROM CHART TIMEFRAME)</label><select id="binaryExpirySelect"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
   <div class="signal-metrics">
    <div><span>MODEL SCORE</span><strong id="signalProbability">--%</strong></div>
    <div><span>EXPIRY</span><strong id="signalExpiry">1 MIN</strong></div>
@@ -144,6 +146,25 @@
   <p class="helper-text" id="mtfMeta">Checks 1m, 5m, 15m, 1h, 4h and 1d completed Binance Spot candles. A direction requires at least four aligned timeframes.</p>
   <div class="scanner-header"><span>INSTRUMENT</span><span>CONSENSUS</span><span>AGREEMENT</span></div>
   <div id="mtfList"><p class="empty-state">Run the multi-timeframe scan to compare trend alignment.</p></div>
+ </section>
+</section>
+
+<section class="page" id="page-strategy">
+ <div class="page-heading"><p class="eyebrow">RESEARCH WORKBENCH</p><h2>Strategy Lab</h2><p>Compare independent directional rule sets on historical completed candles</p></div>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">HISTORICAL COMPARISON</p><h3>STRATEGY BENCHMARK</h3></div><span id="strategyStatus">READY</span></div>
+  <div class="settings-row"><span>INSTRUMENT</span><strong id="strategyInstrument">Waiting for selection</strong></div>
+  <div class="settings-row"><span>DATA SOURCE</span><strong id="strategySource">Binance Spot historical candles</strong></div>
+  <button type="button" class="primary-button" id="runStrategyButton">COMPARE STRATEGIES</button>
+  <p class="helper-text" id="strategyNote">Comparison uses past completed candles and the next candle's open-to-close direction. This is not a binary broker payout simulation.</p>
+  <div id="strategyResults"><p class="empty-state">Run a comparison to evaluate trend, momentum and breakout rule sets.</p></div>
+ </section>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">METHODOLOGY</p><h3>WHAT IS TESTED</h3></div></div>
+  <div class="settings-row"><strong>Trend continuation</strong><p class="helper-text">EMA 9/21 alignment with RSI confirmation.</p></div>
+  <div class="settings-row"><strong>Momentum confirmation</strong><p class="helper-text">RSI extremes with the latest completed candle direction.</p></div>
+  <div class="settings-row"><strong>Volume breakout</strong><p class="helper-text">Close beyond the prior 20-candle range with relative volume confirmation.</p></div>
+  <p class="helper-text">Past results are not predictive. Results exclude broker payout, fees, spread, slippage, execution latency and out-of-sample validation. Avoid selecting a strategy solely from one historical sample.</p>
  </section>
 </section>
 
@@ -244,6 +265,7 @@
 <script src="settings-store.js"></script>
 <script src="alert-engine.js"></script>
 <script src="market-intelligence.js"></script>
+<script src="strategy-lab.js"></script>
 <script src="scanner-engine.js"></script>
 <script src="backtest-engine.js"></script>
 <script src="app.js"></script>
