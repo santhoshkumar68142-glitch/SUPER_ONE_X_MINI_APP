@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+import worker,{verifyTelegramInitData} from "../backend/worker.js";
+globalThis.crypto??=webcrypto;
+const TOKEN="123456:test-token",ORIGIN="https://mini.example.com";
+const ENV={TELEGRAM_BOT_TOKEN:TOKEN,TELEGRAM_CHAT_ID:"-1001234567890",ALLOWED_TELEGRAM_USER_IDS:"12345",ALLOWED_ORIGINS:ORIGIN};
+async function signed(userId=12345,authDate=Math.floor(Date.now()/1000)){
+ const p=new URLSearchParams({auth_date:String(authDate),query_id:"AAExample",user:JSON.stringify({id:userId,first_name:"Test"})});
+ const check=Array.from(p.entries()).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>k+"="+v).join("\n");
+ const k=await crypto.subtle.importKey("raw",new TextEncoder().encode("WebAppData"),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const s=await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(TOKEN));
+ const vk=await crypto.subtle.importKey("raw",s,{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const h=await crypto.subtle.sign("HMAC",vk,new TextEncoder().encode(check));
+ p.set("hash",Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,"0")).join(""));return p.toString();
+}
+function req(initData,body,origin=ORIGIN){return new Request("https://worker.example.com/telegram-alert",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:JSON.stringify(body)});}
+const payload={direction:"CALL",symbol:"BTCUSDT",timeframe:"1m",expirySeconds:60,score:75};
+test("health reports configuration without exposing secrets",async()=>{const r=await worker.fetch(new Request("https://worker.example.com/health",{headers:{Origin:ORIGIN}}),ENV);const d=await r.json();assert.equal(r.status,200);assert.equal(d.telegramConfigured,true);assert.equal(JSON.stringify(d).includes(TOKEN),false);});
+test("Telegram initData signature verifies and returns user id",async()=>{const identity=await verifyTelegramInitData(await signed(),TOKEN);assert.equal(identity.userId,"12345");});
+test("invalid and expired Telegram initData are rejected",async()=>{assert.equal(await verifyTelegramInitData("auth_date=1&hash="+"a".repeat(64),TOKEN),null);assert.equal(await verifyTelegramInitData(await signed(12345,Math.floor(Date.now()/1000)-86401),TOKEN),null);});
+test("alert endpoint rejects missing authentication",async()=>{const r=await worker.fetch(req("",payload),ENV);assert.equal(r.status,401);});
+test("alert endpoint rejects users outside the allowlist",async()=>{const r=await worker.fetch(req(await signed(99999),payload),ENV);assert.equal(r.status,403);});
+test("alert endpoint rejects unapproved origins",async()=>{const r=await worker.fetch(req(await signed(),payload,"https://evil.example"),ENV);assert.equal(r.status,403);});
+test("alert endpoint validates direction and expiry payload",async()=>{const r=await worker.fetch(req(await signed(),{...payload,direction:"LONG",expirySeconds:90}),ENV);assert.equal(r.status,400);});
+test("alert endpoint sends an authenticated binary alert",async()=>{const original=globalThis.fetch;let sentBody;globalThis.fetch=async(url,options)=>{assert.match(String(url),/^https:\/\/api\.telegram\.org\/bot/);sentBody=JSON.parse(options.body);return new Response(JSON.stringify({ok:true,result:{message_id:1}}),{status:200});};try{const r=await worker.fetch(req(await signed(),{...payload,direction:"PUT",timeframe:"5m",expirySeconds:300,score:82}),ENV);const d=await r.json();assert.equal(r.status,200);assert.equal(d.sent,true);assert.match(sentBody.text,/PUT/);assert.match(sentBody.text,/5m/);}finally{globalThis.fetch=original;}});
+test("preflight requires an allowlisted origin",async()=>{const good=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:ORIGIN}}),ENV);const bad=await worker.fetch(new Request("https://worker.example.com/telegram-alert",{method:"OPTIONS",headers:{Origin:"https://evil.example"}}),ENV);assert.equal(good.status,204);assert.equal(bad.status,403);});
