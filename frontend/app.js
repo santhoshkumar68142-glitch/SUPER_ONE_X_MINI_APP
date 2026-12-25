@@ -56,7 +56,8 @@ const state = {
   scannerTimer: null,
   scannerRequestNumber: 0,
   scannerBusy: false,
-  mtfBusy: false
+  mtfBusy: false,
+  backtestBusy: false
 };
 
 const $ = (id) => document.getElementById(id);
@@ -1330,6 +1331,121 @@ async function runMultiTimeframeScan() {
   }
 }
 
+/* HISTORICAL BACKTEST */
+
+function renderBacktestResults(result) {
+  setText("backtestTrades", result.totalSignals);
+  setText("backtestWins", result.wins);
+  setText("backtestLosses", result.losses);
+  setText("backtestDraws", result.draws);
+  setText(
+    "backtestWinRate",
+    result.winRate === null ? "--%" : result.winRate.toFixed(2) + "%"
+  );
+  setText(
+    "backtestNote",
+    result.candlesTested + " completed candles tested. " + result.note
+  );
+  setText("backtestStatus", "BACKTEST COMPLETE");
+
+  const container = $("backtestRecentTrades");
+  if (!container) return;
+  container.innerHTML = "";
+
+  if (!result.trades.length) {
+    container.innerHTML = '<p class="empty-state">No CALL/PUT setups were found in the tested history.</p>';
+    return;
+  }
+
+  result.trades.forEach(trade => {
+    const row = document.createElement("div");
+    row.style.display = "grid";
+    row.style.gridTemplateColumns = "1.1fr .9fr .8fr";
+    row.style.gap = "8px";
+    row.style.padding = "10px 5px";
+    row.style.borderBottom = "1px solid #1d2b43";
+    row.style.fontSize = "11px";
+
+    const time = document.createElement("span");
+    time.textContent = formatTime(trade.entryTime * 1000);
+
+    const direction = document.createElement("span");
+    direction.textContent = trade.direction;
+    direction.style.color = trade.direction === "CALL" ? "#00e6a0" : "#ff496c";
+
+    const outcome = document.createElement("span");
+    outcome.textContent = trade.result;
+    outcome.style.textAlign = "right";
+    outcome.style.color = trade.result === "WIN"
+      ? "#00e6a0"
+      : trade.result === "LOSS"
+        ? "#ff496c"
+        : "#ffc857";
+
+    row.append(time, direction, outcome);
+    container.appendChild(row);
+  });
+}
+
+async function runHistoricalBacktest() {
+  const button = $("runBacktestButton");
+  const timeframe = $("backtestTimeframe")?.value || "1m";
+
+  if (state.backtestBusy) return;
+
+  if (state.market !== "crypto" || !state.symbol) {
+    setText("backtestStatus", "SOURCE UNAVAILABLE");
+    setText("backtestNote", "Select a verified Binance Spot crypto instrument first.");
+    return;
+  }
+
+  if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_SCANNER) {
+    setText("backtestStatus", "ENGINE ERROR");
+    setText("backtestNote", "Backtest or signal analysis engine did not load.");
+    return;
+  }
+
+  state.backtestBusy = true;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "TESTING HISTORICAL CANDLES...";
+  }
+  setText("backtestStatus", "RUNNING");
+  setText("backtestAsset", "Instrument: " + state.symbol + " · Timeframe: " + timeframe.toUpperCase());
+
+  try {
+    const url = CONFIG.REST_URL +
+      "/api/v3/klines?symbol=" + encodeURIComponent(state.symbol) +
+      "&interval=" + encodeURIComponent(timeframe) +
+      "&limit=500";
+    const rows = await fetchJSON(url);
+
+    if (!Array.isArray(rows)) {
+      throw new Error("Invalid historical candle response.");
+    }
+
+    const candles = rows.map(normalizeKline);
+    const result = window.SUPER_ONE_BACKTEST.run(candles);
+    renderBacktestResults(result);
+
+  } catch (error) {
+    console.error("Historical backtest error:", error);
+    setText("backtestStatus", "BACKTEST ERROR");
+    setText("backtestNote", error.message || "Historical data unavailable.");
+    const container = $("backtestRecentTrades");
+    if (container) {
+      container.innerHTML = '<p class="empty-state">Backtest could not complete. No results were fabricated.</p>';
+    }
+
+  } finally {
+    state.backtestBusy = false;
+    if (button) {
+      button.disabled = false;
+      button.textContent = "RUN HISTORICAL BACKTEST";
+    }
+  }
+}
+
 /* INSTRUMENT AND TIMEFRAME */
 
 async function changeInstrument(symbol) {
@@ -1339,6 +1455,7 @@ async function changeInstrument(symbol) {
   }
 
   state.symbol = symbol;
+  setText("backtestAsset", "Selected instrument: " + symbol);
   state.candles = [];
   state.pendingPaperSignal = null;
   state.lastSignalCandleTime = null;
@@ -1442,6 +1559,9 @@ function setupEventListeners() {
 
   const mtfButton = $("mtfScanButton");
   if (mtfButton) mtfButton.addEventListener("click", runMultiTimeframeScan);
+
+  const backtestButton = $("runBacktestButton");
+  if (backtestButton) backtestButton.addEventListener("click", runHistoricalBacktest);
 }
 
 /* START */
