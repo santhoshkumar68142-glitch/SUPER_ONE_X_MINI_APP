@@ -1992,6 +1992,41 @@ function startStaleCheck() {
 
 /* USER INTERACTIONS */
 
+function loadTelegramWorkerSetting() {
+  const input = $("telegramWorkerUrl");
+  if (!input) return;
+  let saved = "";
+  try { saved = localStorage.getItem("super_one_worker_url") || ""; } catch {}
+  if (!saved) saved = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim() || "";
+  if (saved) input.value = saved;
+  setText("telegramSettingsStatus", saved ? "URL SAVED" : "NOT CONFIGURED");
+}
+
+function saveTelegramWorkerSetting() {
+  const input = $("telegramWorkerUrl");
+  const value = input?.value?.trim() || "";
+  if (!value) {
+    try { localStorage.removeItem("super_one_worker_url"); } catch {}
+    setText("telegramSettingsStatus", "NOT CONFIGURED");
+    setText("telegramDeliveryStatus", "NOT CONFIGURED");
+    return;
+  }
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
+        parsed.search || parsed.hash || parsed.pathname !== "/") {
+      throw new Error("Enter only the HTTPS Worker base URL, without a path or credentials.");
+    }
+    localStorage.setItem("super_one_worker_url", parsed.origin);
+    input.value = parsed.origin;
+    setText("telegramSettingsStatus", "URL SAVED");
+    setText("telegramDeliveryStatus", "READY TO AUTHENTICATE");
+  } catch (error) {
+    setText("telegramSettingsStatus", "INVALID URL");
+    showNotice(error.message || "Enter a valid HTTPS Worker URL.");
+  }
+}
+
 function setupEventListeners() {
   const providerSelector=$("providerSelect");
   const marketSelector=$("marketType");
@@ -2065,6 +2100,8 @@ function setupEventListeners() {
     else changeInstrument(state.symbol);
   });
   renderAlertHistory(window.SUPER_ONE_ALERTS?.history()||[]);
+  loadTelegramWorkerSetting();
+  $("saveTelegramWorkerUrlButton")?.addEventListener("click", saveTelegramWorkerSetting);
 }
 
 /* START */
