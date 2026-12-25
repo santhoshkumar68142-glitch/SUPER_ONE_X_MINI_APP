@@ -708,6 +708,42 @@ function updatePreCandleDisplay(analysis = analyseCandles()) {
   );
 }
 
+function renderEntryTiming(analysis, timing) {
+ const candle=state.candles[state.candles.length-1];
+ const result=window.SUPER_ONE_ENTRY_TIMING?.evaluate({
+  candleStartMs:candle?candle.time*1000:NaN,
+  nowMs:Date.now(),durationMs:getIntervalMilliseconds(),
+  expirySeconds:state.expirySeconds,
+  feedStatus:state.provider==="binance"&&state.connected?"LIVE":"SNAPSHOT",
+  direction:analysis.direction,score:analysis.score
+ });
+ if(!result)return;
+ setText("timingPhase",result.phase.replace("_"," "));
+ setText("timingPhaseDetail",result.phase.replace("_"," "));
+ setText("timingElapsed",result.elapsedSeconds===undefined?"-- SEC":result.elapsedSeconds+" SEC");
+ setText("timingRemaining",result.remainingSeconds===null?"-- SEC":result.remainingSeconds+" SEC");
+ setText("timingExpiry",state.expirySeconds/60+" MIN");
+ setText("timingReason",result.reason);
+}
+
+function renderICTDiagnostics(candles) {
+ const result=window.SUPER_ONE_ICT_SMC?.analyse(candles);
+ if(!result)return;
+ setText("ictStatus",result.ready?"CANDLE HEURISTICS":"WAITING");
+ if(!result.ready){setText("ictNote",result.reason);return;}
+ const fmt=value=>Number.isFinite(value)?formatPrice(value):"--";
+ setText("ictStructure",result.structure);
+ setText("ictChoch",result.choch);
+ setText("ictSweep",result.liquiditySweep);
+ setText("ictDisplacement",result.displacement===null?"--":result.displacement+"× avg body");
+ setText("ictSwingHigh",fmt(result.swingHigh));
+ setText("ictSwingLow",fmt(result.swingLow));
+ setText("ictOrderBlock",result.orderBlock?result.orderBlock.type+" · "+fmt(result.orderBlock.low)+"–"+fmt(result.orderBlock.high):"No displacement candidate");
+ const list=$("ictFvgList");
+ if(list){list.replaceChildren();if(!result.fairValueGaps.length){const p=document.createElement("p");p.className="empty-state";p.textContent="No recent three-candle imbalance candidate.";list.appendChild(p);}else result.fairValueGaps.forEach(zone=>{const p=document.createElement("p");p.className="settings-row";p.textContent=zone.type+" · "+fmt(zone.low)+"–"+fmt(zone.high);list.appendChild(p);});}
+ setText("ictNote",result.note);
+}
+
 /* SIGNAL DISPLAY */
 
 function updateSignalAnalysis() {
@@ -789,8 +825,8 @@ function updateSignalAnalysis() {
     ". Scores are based on completed candles."
   );
 
-  updatePreCandleDisplay(analysis);
-  window.dispatchEvent(new CustomEvent("super-one:analysis", { detail: {
+  updatePreCandleDisplay(analysis);\n  renderEntryTiming(analysis, timing);
+  renderICTDiagnostics(state.candles.filter(c=>c.closed));\n  window.dispatchEvent(new CustomEvent("super-one:analysis", { detail: {
     direction: displayDirection, score: analysis.score, phase: timing.phase,
     symbol: state.symbol, timeframe: state.interval,
     candleTime: state.candles[state.candles.length - 1]?.time ?? null,
@@ -987,7 +1023,7 @@ function renderScannerResults(result) {
     return;
   }
 
-  result.rows.forEach((item) => {
+  const rankedRows=window.SUPER_ONE_PAIR_RANKING?window.SUPER_ONE_PAIR_RANKING.rank(result.rows):result.rows;\n  rankedRows.forEach((item) => {
     const row = document.createElement("div");
     row.className = "scanner-result-row";
     row.style.display = "grid";
@@ -1025,7 +1061,7 @@ function renderScannerResults(result) {
     detail.style.margin = "0 5px 8px";
     detail.textContent = item.direction === "UNAVAILABLE"
       ? item.reason
-      : item.reason + " RSI " + (item.rsi ?? "--") +
+      : item.reason + " · " + (item.rankLabel||"") + " · ATR " + (item.atrPercent??"--") + "% · RSI " + (item.rsi ?? "--") +
         " · 24h quote volume " +
         Number(item.quoteVolume || 0).toLocaleString("en-US", {
           maximumFractionDigits: 0
