@@ -257,3 +257,8 @@ The application is not considered ready until:
 - Mobile pages work correctly.
 - Provider failures are handled safely.
 - No feature falsely claims live support.
+
+
+16. Open-source broker feed gateway (planned)
+
+The browser Mini App must not connect directly with broker credentials. A separate Python FastAPI service will host the read-only PyQuotex (Quotex) and Pocket Trader (Pocket Option) adapters and expose a normalized broker feed contract over authenticated HTTPS/WebSocket. The existing Cloudflare Worker remains the static-app and Telegram-alert host. Provider-specific catalogues and symbols remain isolated by broker and regular/OTC book. No adapter may expose trade execution methods. Broker sources remain NOT VERIFIED until the acceptance gates in BROKER_FEED_ADAPTER_PLAN.md pass.
