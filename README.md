@@ -13,7 +13,7 @@ Mobile-first Telegram Mini App for binary-market research and signal intelligenc
 - Multi-pair scanner and multi-timeframe consensus scanner using supported Binance Spot intervals.
 - Market Intelligence: EMA, RSI, MACD line, ATR, volatility, support/resistance and candle-pattern heuristics.
 - ICT/SMC candle-derived diagnostics: BOS/CHoCH candidates, liquidity-sweep candidates, FVG candidates and displacement zones.
-- Pair suitability ranking and entry timing diagnostics.
+- Direction-aware pair suitability ranking and entry timing diagnostics. Advanced price-action evidence boosts aligned CALL/PUT research rows, penalizes opposing evidence, and leaves WAIT rows unranked.
 - Strategy Lab, historical backtesting, paper signal history and performance summaries.
 - Alerts Centre and opt-in device notifications.
 
