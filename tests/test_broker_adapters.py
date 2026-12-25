@@ -136,11 +136,12 @@ class FakePocket:
         self.disconnected = True
 
 
+@pytest.mark.parametrize("demo_flag", ["true", "1", "yes", "on"])
 @pytest.mark.asyncio
-async def test_pocket_option_uses_live_asset_metadata_and_history_only(monkeypatch):
+async def test_pocket_option_uses_live_asset_metadata_and_history_only(monkeypatch, demo_flag):
     monkeypatch.setenv("PO_SESSION", "test-session")
     monkeypatch.setenv("PO_UID", "123")
-    monkeypatch.setenv("PO_IS_DEMO", "true")
+    monkeypatch.setenv("PO_IS_DEMO", demo_flag)
     fake = FakePocket()
     class FakeStorage:
         async def get_built_candles(self, asset, timeframe, count):
