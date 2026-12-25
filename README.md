@@ -111,3 +111,8 @@ After a successful deployment, open the Worker URL ending in `.workers.dev`. The
 5. Add your numeric Telegram user ID to `ALLOWED_TELEGRAM_USER_IDS`; only allowlisted IDs can receive Telegram alerts.
 
 Never paste the bot token into the frontend, a public repository file, or this chat. Add it only as the protected GitHub Actions secret so the deployment workflow can upload it to Cloudflare.
+
+
+## Open-source broker feed integration
+
+The selected implementation route is documented in [BROKER_FEED_ADAPTER_PLAN.md](BROKER_FEED_ADAPTER_PLAN.md). PyQuotex (MIT) is the candidate Quotex adapter; Pocket Trader (MIT) is the candidate Pocket Option adapter. Both are unofficial clients for undocumented broker protocols and require server-side credentials. The Python feed gateway and terminal comparison are not implemented yet, so both broker feeds and their regular/OTC catalogues remain NOT VERIFIED. Binance/Coinbase remain reference-only sources. No broker order execution is in scope.
