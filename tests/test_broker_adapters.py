@@ -397,3 +397,42 @@ async def test_pocket_option_aggregates_live_ticks_for_non_minute_timeframes(mon
     assert candles[0]["timeframe"] == "5m"
     assert candles[0]["high"] == 1.25
     await provider.close()
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_requests_native_history_before_live_tick_warmup(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    from datetime import datetime, timezone
+    class HistoryPocketEmit(FakePocketEmit):
+        async def get_candles(self, payload):
+            assert payload == {"asset": "EURUSD", "timeframe": 300, "count": 20}
+            await self.client.on.handlers["update_history_new_fast"](
+                SimpleNamespace(
+                    asset="EURUSD", period=300,
+                    history=[[1800000000, 1.1, 1.2, 1.25, 1.0]],
+                )
+            )
+    class HistoryPocket(FakePocket):
+        def __init__(self):
+            super().__init__()
+            self.emit = HistoryPocketEmit(self)
+    class EmptyTickStorage:
+        async def get_candles(self, asset, timeframe=60, *, count=None):
+            return []
+    class Collector:
+        def __init__(self): self.storage = EmptyTickStorage()
+    fake = HistoryPocket()
+    provider = PocketOptionProvider(
+        client=fake, collector=Collector(), asset_factory=lambda value: value,
+    )
+    await provider.connect()
+    await provider.get_catalogue("regular")
+    candles = await provider.get_candles("EURUSD", "5m", 20)
+    assert len(candles) == 1
+    assert candles[0]["open"] == 1.1
+    assert candles[0]["close"] == 1.2
+    assert candles[0]["high"] == 1.25
+    assert candles[0]["low"] == 1.0
+    await provider.close()
