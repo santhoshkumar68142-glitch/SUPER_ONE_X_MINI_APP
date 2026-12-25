@@ -11,7 +11,7 @@ test("pair ranking sorts by transparent suitability score",()=>{
 test("unavailable pair remains unavailable and unranked",()=>assert.equal(rank([{symbol:"X",direction:"UNAVAILABLE"}])[0].rankLabel,"UNAVAILABLE"));
 test("pair ranking rejects non-array input",()=>assert.throws(()=>rank(null),/array/));
 
-test("advanced price-action score contributes only when diagnostics are ready",()=>{const rows=rank([{symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000},{symbol:"B",direction:"CALL",score:60,suitability:60,quoteVolume:1000000,advancedIntel:{ready:true,score:100}}]);assert.ok(rows.find(x=>x.symbol==="B").rankScore>rows.find(x=>x.symbol==="A").rankScore);});
+test("advanced price-action score contributes only when diagnostics are ready",()=>{const rows=rank([{symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000},{symbol:"B",direction:"CALL",score:60,suitability:60,quoteVolume:1000000,advancedIntel:{ready:true,score:100,direction:"CALL"}}]);assert.ok(rows.find(x=>x.symbol==="B").rankScore>rows.find(x=>x.symbol==="A").rankScore);});
 
 test("opposing advanced direction penalizes a pair instead of boosting it",()=>{const base={symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000};const plain=rank([base])[0];const opposed=rank([{...base,advancedIntel:{ready:true,score:100,direction:"PUT"}}])[0];assert.ok(opposed.rankScore<plain.rankScore);});
 test("aligned advanced direction contributes a ranking bonus",()=>{const base={symbol:"A",direction:"CALL",score:60,suitability:60,quoteVolume:1000000};const plain=rank([base])[0];const aligned=rank([{...base,advancedIntel:{ready:true,score:100,direction:"CALL"}}])[0];assert.ok(aligned.rankScore>plain.rankScore);});
