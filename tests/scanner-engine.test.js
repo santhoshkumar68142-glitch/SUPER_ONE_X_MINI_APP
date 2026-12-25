@@ -65,3 +65,27 @@ test("scanner ignores the still-open candle", () => {
   const result = scanner.analyseCandles(candles);
   assert.notEqual(result.reason, "At least 40 completed candles are required.");
 });
+
+test("multi-timeframe consensus requires at least four aligned timeframes", () => {
+  const aligned = ["CALL", "CALL", "CALL", "CALL", "WAIT", "PUT"].map((direction, index) => ({
+    timeframe: ["1m", "5m", "15m", "1h", "4h", "1d"][index],
+    direction,
+    score: direction === "CALL" ? 65 : 0
+  }));
+  const result = scanner.combineTimeframeResults(aligned);
+  assert.equal(result.direction, "CALL");
+  assert.equal(result.agreement, 67);
+  assert.equal(result.alignedTimeframes.length, 4);
+});
+
+test("mixed multi-timeframe readings remain WAIT", () => {
+  const mixed = ["CALL", "CALL", "PUT", "PUT", "WAIT", "WAIT"].map((direction, index) => ({
+    timeframe: ["1m", "5m", "15m", "1h", "4h", "1d"][index],
+    direction,
+    score: direction === "WAIT" ? 0 : 60
+  }));
+  const result = scanner.combineTimeframeResults(mixed);
+  assert.equal(result.direction, "WAIT");
+  assert.equal(result.suitability, 0);
+});
+
