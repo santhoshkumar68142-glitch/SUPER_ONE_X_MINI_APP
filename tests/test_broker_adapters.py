@@ -1,0 +1,158 @@
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from backend.broker_feed.providers.validation import normalize_candle, validate_candles
+from backend.broker_feed.providers.quotex import QuotexProvider
+from backend.broker_feed.providers.pocket_option import PocketOptionProvider
+
+
+def test_candle_normalizer_accepts_quotex_array_shape():
+    # PyQuotex history parser shape: time, open, close, high, low.
+    candle = normalize_candle(
+        [1800000000, 1.10, 1.12, 1.13, 1.09],
+        broker="quotex", book="regular", symbol="EURUSD", timeframe="1m",
+    )
+    assert candle["open"] == 1.10
+    assert candle["close"] == 1.12
+    assert candle["high"] == 1.13
+    assert candle["low"] == 1.09
+
+
+def test_candle_normalizer_rejects_bad_ohlc():
+    with pytest.raises(ValueError, match="Malformed OHLC"):
+        normalize_candle(
+            {"time": 1800000000, "open": 1.2, "high": 1.1, "low": 1.0, "close": 1.15},
+            broker="quotex", book="regular", symbol="EURUSD", timeframe="1m",
+        )
+
+
+def test_candle_normalizer_rejects_unaligned_timestamp():
+    with pytest.raises(ValueError, match="aligned"):
+        normalize_candle(
+            {"time": 1800000001, "open": 1.1, "high": 1.2, "low": 1.0, "close": 1.15},
+            broker="quotex", book="regular", symbol="EURUSD", timeframe="1m",
+        )
+
+
+def test_candle_validator_rejects_duplicate_timestamps():
+    candle = normalize_candle(
+        {"time": 1800000000, "open": 1.1, "high": 1.2, "low": 1.0, "close": 1.15},
+        broker="quotex", book="regular", symbol="EURUSD", timeframe="1m",
+    )
+    with pytest.raises(ValueError, match="Duplicate"):
+        validate_candles([candle, candle], timeframe="1m")
+
+
+class FakeQuotex:
+    def __init__(self):
+        self.closed = False
+        self.trade_methods_called = False
+
+    def set_account_mode(self, mode):
+        assert mode == "PRACTICE"
+
+    async def connect(self):
+        return True, "connected"
+
+    async def check_connect(self):
+        return True
+
+    async def get_instruments(self):
+        regular = ["1001", "EURUSD", "EUR/USD", None, None, None, None, None, None, None, None, None, None, None, True]
+        otc = ["1002", "EURUSD_otc", "EUR/USD OTC", None, None, None, None, None, None, None, None, None, None, None, True]
+        return [regular, otc]
+
+    async def get_candles(self, symbol, end_time, offset, period):
+        return [{
+            "time": 1800000000, "open": 1.1, "high": 1.2,
+            "low": 1.0, "close": 1.15, "ticks": 20,
+        }]
+
+    async def close(self):
+        self.closed = True
+
+
+@pytest.mark.asyncio
+async def test_quotex_catalogue_separates_provider_returned_books():
+    provider = QuotexProvider(client=FakeQuotex())
+    await provider.connect()
+    regular = await provider.get_catalogue("regular")
+    otc = await provider.get_catalogue("otc")
+    assert [x["id"] for x in regular] == ["1001"]
+    assert [x["id"] for x in otc] == ["1002"]
+    assert (await provider.get_candles("EURUSD", "1m", 10))[0]["broker"] == "quotex"
+    await provider.close()
+    assert provider.client.closed
+
+
+class FakeEvents:
+    def __init__(self):
+        self.handlers = {}
+
+    def __getattr__(self, name):
+        def register(handler=None):
+            if handler is None:
+                return lambda fn: self.handlers.setdefault(name, fn)
+            self.handlers[name] = handler
+            return None
+        return register
+
+
+class FakePocketEmit:
+    def __init__(self, client):
+        self.client = client
+
+    async def auth(self, payload):
+        assert payload["isDemo"] == 1
+        await self.client.on.handlers["success_auth"](SimpleNamespace(id="ok"))
+
+    async def get_assets(self):
+        await self.client.on.handlers["update_assets"]([
+            SimpleNamespace(id=1, asset="EURUSD", label="EUR/USD", type="currency", is_active=True),
+            SimpleNamespace(id=2, asset="EURUSD_otc", label="EUR/USD OTC", type="currency", is_active=True),
+        ])
+
+    async def get_candles(self, payload):
+        assert payload["asset"] == "EURUSD"
+        await self.client.on.handlers["update_history_new_fast"](
+            SimpleNamespace(asset="EURUSD", history=[
+                [1800000000, 1.1, 1.2, 1.0, 1.15, 12],
+            ])
+        )
+
+
+class FakePocket:
+    def __init__(self):
+        self.on = FakeEvents()
+        self.emit = FakePocketEmit(self)
+        self.disconnected = False
+
+    async def connect(self, **kwargs):
+        assert kwargs["wait"] is True
+
+    async def shutdown(self):
+        self.disconnected = True
+
+    async def disconnect(self):
+        self.disconnected = True
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_uses_live_asset_metadata_and_history_only(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    fake = FakePocket()
+    provider = PocketOptionProvider(client=fake)
+    await provider.connect()
+    regular = await provider.get_catalogue("regular")
+    otc = await provider.get_catalogue("otc")
+    assert [x["id"] for x in regular] == ["1"]
+    assert [x["id"] for x in otc] == ["2"]
+    candles = await provider.get_candles("EURUSD", "1m", 10)
+    assert candles[0]["high"] == 1.2
+    assert candles[0]["close"] == 1.15
+    await provider.close()
+    assert fake.disconnected
