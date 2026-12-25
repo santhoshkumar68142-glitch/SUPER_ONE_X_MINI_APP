@@ -5,6 +5,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#070a12">
+<meta name="super-one-worker-url" content="">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <title>SUPER ONE X | Binary Intelligence</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
@@ -239,6 +241,7 @@
 <section class="page" id="page-alerts">
  <div class="page-heading"><p class="eyebrow">SIGNAL NOTIFICATIONS</p><h2>Alerts Centre</h2><p>Recent qualifying signal events from the current device session</p></div>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">LIVE EVENT LOG</p><h3>RECENT ALERTS</h3></div><span id="alertsCentreStatus">LOCAL HISTORY</span></div>
+ <div class="settings-row"><strong>TELEGRAM BOT DELIVERY</strong><span id="telegramDeliveryStatus">NOT CONFIGURED</span><p class="helper-text" id="telegramDeliveryNote">Telegram Worker endpoint is not configured.</p></div>
  <div id="alertsCentreList"><p class="empty-state">No qualifying alerts recorded yet.</p></div>
  <p class="helper-text">Alerts are generated only while the Mini App is active, with browser notification permission enabled and a fresh verified Binance Spot stream. Background delivery and broker-price confirmation are not guaranteed.</p></section>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT RULES</p><h3>QUALITY REQUIREMENTS</h3></div></div>
