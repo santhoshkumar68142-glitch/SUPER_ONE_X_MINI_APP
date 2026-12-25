@@ -60,6 +60,8 @@ const state = {
   scannerRequestNumber: 0,
   scannerBusy: false,
   mtfBusy: false,
+  mtfSignalBusy: false,
+  mtfSignalResult: null,
   backtestBusy: false,
   strategyBusy: false
 };
@@ -752,13 +754,18 @@ function updateSignalAnalysis() {
   const rawAnalysis = analyseCandles();
   const timing = getTimingState();
   const feedStatus = state.provider === "binance" && state.connected ? "LIVE" : "SNAPSHOT";
+  const mtfFresh = state.mtfSignalResult && state.mtfSignalResult.symbol === state.symbol &&
+    Date.now() - state.mtfSignalResult.checkedAt <= 120000;
+  const mtfConfirmed = Boolean(mtfFresh && state.mtfSignalResult.direction !== "WAIT" &&
+    state.mtfSignalResult.direction === rawAnalysis.direction);
   const quality = window.SUPER_ONE_SIGNAL_QUALITY?.evaluate({
     analysis: rawAnalysis,
     phase: timing.phase,
     feedStatus,
     feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
     candleCount: state.candles.filter(c => c.closed).length,
-    minimumScore: window.SUPER_ONE_SETTINGS?.get().minimumScore || 60
+    minimumScore: window.SUPER_ONE_SETTINGS?.get().minimumScore || 60,
+    mtfConfirmed
   }) || { direction: "WAIT", score: 0, reason: "Signal quality engine unavailable." };
   const analysis = { ...rawAnalysis, direction: quality.direction, score: quality.score };
   const preAdvance = window.SUPER_ONE_PRE_ADVANCE?.evaluate({ candles: state.candles });
@@ -1144,6 +1151,43 @@ function startScannerAutoRefresh() {
   }, 60000);
 }
 
+async function runSelectedPairMTF() {
+  const button = $("runSelectedMtfButton");
+  if (state.mtfSignalBusy) return;
+  if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
+    state.mtfSignalResult = null;
+    setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
+    setText("selectedMtfDetail", "Selected-pair MTF confirmation requires Binance Spot data.");
+    updateSignalAnalysis();
+    return;
+  }
+  if (!window.SUPER_ONE_SCANNER?.analyseSymbolMultiTimeframe) {
+    setText("selectedMtfStatus", "ENGINE UNAVAILABLE");
+    return;
+  }
+  state.mtfSignalBusy = true;
+  if (button) { button.disabled = true; button.textContent = "CHECKING 6 TIMEFRAMES..."; }
+  setText("selectedMtfStatus", "CHECKING");
+  setText("selectedMtfDetail", "Fetching completed candles for the selected instrument.");
+  try {
+    const result = await window.SUPER_ONE_SCANNER.analyseSymbolMultiTimeframe(state.symbol, ["1m","5m","15m","1h","4h","1d"]);
+    if (result.symbol !== state.symbol) return;
+    state.mtfSignalResult = { ...result, checkedAt: Date.now() };
+    setText("selectedMtfDirection", result.direction);
+    setText("selectedMtfAgreement", result.agreement + "% · " + result.alignedTimeframes.length + "/" + result.availableTimeframes);
+    setText("selectedMtfStatus", result.direction === "WAIT" ? "NO CONSENSUS" : "CONFIRMED " + result.direction);
+    setText("selectedMtfDetail", result.timeframes.map(x => x.timeframe.toUpperCase()+": "+x.direction).join(" · ") + ". Spot-candle consensus only; not broker confirmation.");
+  } catch (error) {
+    state.mtfSignalResult = null;
+    setText("selectedMtfStatus", "MTF ERROR");
+    setText("selectedMtfDetail", error.message || "Multi-timeframe data unavailable.");
+  } finally {
+    state.mtfSignalBusy = false;
+    if (button) { button.disabled = false; button.textContent = "REFRESH SELECTED-PAIR MTF"; }
+    updateSignalAnalysis();
+  }
+}
+
 /* MULTI-TIMEFRAME CONSENSUS */
 
 function renderMultiTimeframeResults(result) {
@@ -1349,6 +1393,11 @@ async function changeInstrument(symbol) {
     return;
   }
   state.symbol = symbol;
+  state.mtfSignalResult = null;
+  setText("selectedMtfDirection", "WAIT");
+  setText("selectedMtfAgreement", "--");
+  setText("selectedMtfStatus", "PENDING");
+  setText("selectedMtfDetail", "Waiting for selected-pair timeframe confirmation.");
   setText("backtestAsset", "Selected instrument: " + symbol);
   state.candles = [];
   state.pendingPaperSignal = null;
@@ -1369,6 +1418,7 @@ async function changeInstrument(symbol) {
   if (!state.candles.length || state.market !== "crypto") return;
   if (state.provider === "binance") {
     connectSocket();
+    runSelectedPairMTF();
   } else {
     setConnection(false, "COINBASE REST SNAPSHOT");
     state.snapshotTimer = setInterval(async () => {
@@ -1438,6 +1488,7 @@ function setupEventListeners() {
   document.querySelectorAll(".timeframe").forEach(button=>button.addEventListener("click",()=>changeTimeframe(button.dataset.timeframe)));
   const scanButton=$("scanNowButton");if(scanButton)scanButton.addEventListener("click",runMarketScan);
   const mtfButton=$("mtfScanButton");if(mtfButton)mtfButton.addEventListener("click",runMultiTimeframeScan);
+  const selectedMtfButton=$("runSelectedMtfButton");if(selectedMtfButton)selectedMtfButton.addEventListener("click",runSelectedPairMTF);
   const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
   const strategyButton=$("runStrategyButton");if(strategyButton)strategyButton.addEventListener("click",runStrategyComparison);
   const expirySelect=$("binaryExpirySelect");
