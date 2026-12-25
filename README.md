@@ -6,15 +6,19 @@ Mobile-first Telegram Mini App for binary-market research and signal intelligenc
 
 - Quotex DEMO and Pocket Option DEMO provider selection, with broker-native catalogues and read-only candle preview. Coinbase is not labelled LIVE by this app.
 - Live candle chart, OHLC display and candle countdown.
-- Rule-based CALL / PUT / WAIT analysis using completed candles.
-- Pre-advance next-candle direction model with transparent factor checks.
+- Broker CALL/PUT generation is deliberately hard-gated to WAIT. Existing candle-analysis modules are research-only and are not connected to Quotex/Pocket Option signals.
+- Pre-advance and indicator models are available as research diagnostics only; they do not authorize binary broker entries.
 - Strict signal quality gates: fresh Binance LIVE stream, minimum completed history, review timing window and configurable minimum model score.
-- Multi-pair scanner and multi-timeframe consensus scanner using supported Binance Spot intervals.
+- Optional multi-pair and multi-timeframe research scanners use Binance Spot reference candles only; they are not broker catalogues, OTC data or binary entry confirmation.
 - Market Intelligence: EMA, RSI, MACD line, ATR, volatility, support/resistance and candle-pattern heuristics.
 - ICT/SMC candle-derived diagnostics: BOS/CHoCH candidates, liquidity-sweep candidates, FVG candidates and displacement zones.
 - Direction-aware pair suitability ranking and entry timing diagnostics. Advanced price-action evidence boosts aligned CALL/PUT research rows, penalizes opposing evidence, and leaves WAIT rows unranked.
 - Strategy Lab, historical backtesting, paper signal history and performance summaries.
 - Alerts Centre and opt-in device notifications.
+
+## Current signal activation status
+
+The app currently supports broker-native DEMO catalogue and candle-preview requests, subject to the separately deployed gateway and Telegram authentication. Those candles are labelled NOT VERIFIED and are for chart/research display only. The signal engine intentionally returns WAIT in Quotex/Pocket Option mode. A passing software test, SDK import, container build or authenticated socket is not proof of quote accuracy. Before any broker CALL/PUT implementation can be enabled, the same DEMO instrument, candle boundaries, timestamps, OHLC values, tick freshness and reconnect behavior must be compared against the broker's own DEMO terminal and recorded as verified. No such terminal verification is claimed in this repository.
 
 ## Data integrity
 
@@ -39,7 +43,7 @@ Device alerts require user permission, enabled notification settings, a fresh Bi
 Experimental research only. Signals can be wrong. No guaranteed accuracy, profitability or trading outcome.
 
 
-Selected-pair MTF confirmation is refreshed automatically after instrument selection and every two minutes while a fresh Binance stream is connected. Primary CALL/PUT output remains WAIT until at least four supported completed-candle timeframes agree with the selected instrument's directional setup. This confirmation is based on Binance Spot reference candles, not a binary broker feed.
+The selected-pair MTF panel can calculate a Binance Spot research consensus when that source is available. It is not used to verify Quotex/Pocket Option prices. In broker DEMO mode, primary CALL/PUT output remains WAIT regardless of any public-spot consensus until broker feed verification is independently completed and a separate broker-native signal gate is implemented.
 
 
 ## Timing and signal-quality hardening
