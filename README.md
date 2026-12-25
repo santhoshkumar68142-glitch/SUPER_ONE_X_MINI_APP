@@ -50,3 +50,11 @@ Technology
 Disclaimer
 
 Signals are experimental analysis estimates. They do not guarantee accuracy or profitability.
+
+
+Development additions
+
+- Opt-in device notification preferences and alert history.
+- Alerts gated to fresh LIVE Binance WebSocket data.
+- Technical diagnostics: EMA 9/21/50, RSI 14, MACD line, ATR 14, volatility, support/resistance, candle-pattern heuristics and swing structure.
+- Optional Cloudflare Worker Telegram endpoint. Configure TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ALERT_API_KEY and ALLOWED_ORIGINS as Worker secrets/vars. Never commit secrets. A trusted server-side caller is required; do not expose ALERT_API_KEY in frontend code.
