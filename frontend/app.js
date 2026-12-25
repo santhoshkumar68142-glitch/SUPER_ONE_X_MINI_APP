@@ -1429,6 +1429,8 @@ async function changeInstrument(symbol) {
     connectSocket();
     runSelectedPairMTF();
   } else {
+    setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
+    setText("selectedMtfDetail", "Selected-pair MTF signal gating currently requires Binance Spot candles. Coinbase remains REST snapshot-only.");
     setConnection(false, "COINBASE REST SNAPSHOT");
     state.snapshotTimer = setInterval(async () => {
       if (state.provider !== "coinbase" || state.symbol !== symbol) return;
