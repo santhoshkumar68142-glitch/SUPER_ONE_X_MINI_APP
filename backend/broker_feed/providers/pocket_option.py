@@ -208,17 +208,27 @@ class PocketOptionProvider(ReadOnlyBrokerProvider):
         normalized_by_timestamp: dict[int, dict[str, Any]] = {}
         raw_candles = [*self._history.get(history_key, []), *(live_candles or [])]
         for candle in raw_candles:
-            timestamp = _value(candle, "timestamp", _value(candle, "time"))
-            if hasattr(timestamp, "timestamp"):
-                timestamp = timestamp.timestamp()
-            normalized = normalize_candle({
-                "timestamp": timestamp,
-                "open": _value(candle, "open"),
-                "high": _value(candle, "high"),
-                "low": _value(candle, "low"),
-                "close": _value(candle, "close"),
-                "volume": _value(candle, "volume", 0),
-            }, broker=self.broker, book=item["book"], symbol=symbol, timeframe=timeframe)
+            # Pocket Trader history events may contain compact OHLC arrays
+            # [timestamp, open, close, high, low, volume], while tick storage
+            # commonly returns candle objects. Preserve both native formats.
+            if isinstance(candle, (list, tuple)):
+                raw_candle = candle
+            else:
+                timestamp = _value(candle, "timestamp", _value(candle, "time", _value(candle, "at")))
+                if hasattr(timestamp, "timestamp"):
+                    timestamp = timestamp.timestamp()
+                raw_candle = {
+                    "timestamp": timestamp,
+                    "open": _value(candle, "open", _value(candle, "o")),
+                    "high": _value(candle, "high", _value(candle, "h")),
+                    "low": _value(candle, "low", _value(candle, "l")),
+                    "close": _value(candle, "close", _value(candle, "c")),
+                    "volume": _value(candle, "volume", _value(candle, "ticks", 0)),
+                }
+            normalized = normalize_candle(
+                raw_candle, broker=self.broker, book=item["book"],
+                symbol=symbol, timeframe=timeframe,
+            )
             normalized_by_timestamp[normalized["timestamp"]] = normalized
         return validate_candles(list(normalized_by_timestamp.values()), timeframe=timeframe)
 
