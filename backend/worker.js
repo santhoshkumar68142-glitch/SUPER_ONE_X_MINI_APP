@@ -22,10 +22,10 @@ export default {
  async fetch(request,env) {
   const url=new URL(request.url),origin=request.headers.get("Origin")||"";
   const origins=String(env.ALLOWED_ORIGINS||"").split(",").map(x=>x.trim()).filter(Boolean);
-  const allowed=Boolean(origin&&origins.includes(origin)),cors=corsHeaders(allowed?origin:"");
+  const allowed=Boolean(origin&&(origins.includes(origin)||origin===url.origin)),cors=corsHeaders(allowed?origin:"");
   if(request.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:cors}):new Response(null,{status:403,headers:cors});
   if(origin&&!allowed)return json({ok:false,error:"Origin not allowed"},403,cors);
-  if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"SUPER_ONE_X Telegram alert worker",telegramConfigured:Boolean(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID&&env.ALLOWED_TELEGRAM_USER_IDS&&origins.length),telegramAuth:"Telegram Mini App initData HMAC",timestamp:new Date().toISOString()},200,cors);
+  if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"SUPER_ONE_X Telegram alert worker",telegramConfigured:Boolean(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID&&env.ALLOWED_TELEGRAM_USER_IDS),telegramAuth:"Telegram Mini App initData HMAC",timestamp:new Date().toISOString()},200,cors);
   if(url.pathname==="/telegram-alert"&&request.method==="POST") {
    if(!allowed)return json({ok:false,error:"A configured Mini App origin is required"},403,cors);
    if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID||!env.ALLOWED_TELEGRAM_USER_IDS)return json({ok:false,error:"Telegram worker is not fully configured"},503,cors);
@@ -44,7 +44,7 @@ export default {
    if(result&&result.ok===false)return json({ok:false,error:"Telegram rejected the message"},502,cors);
    return json({ok:true,sent:true},200,cors);
   }
-  return json({ok:false,error:"Not found"},404,cors);
+  if (env.ASSETS && typeof env.ASSETS.fetch === "function") return env.ASSETS.fetch(request);\n  return json({ok:false,error:"Not found"},404,cors);
  }
 };
 export { verifyTelegramInitData };
