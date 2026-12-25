@@ -1672,6 +1672,83 @@ async function runHistoricalBacktest() {
   }
 }
 
+async function runExpiryOptimization() {
+  const button = $("runExpiryOptimizationButton");
+  if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
+    setText("expiryOptimizationStatus", "SOURCE UNAVAILABLE");
+    setText("expiryOptimizationSummary", "Expiry research requires verified Binance Spot historical candles.");
+    return;
+  }
+  if (!window.SUPER_ONE_STRATEGY_LAB?.optimizeExpiries) {
+    setText("expiryOptimizationStatus", "ENGINE UNAVAILABLE");
+    return;
+  }
+  if (state.strategyBusy) return;
+  state.strategyBusy = true;
+  if (button) { button.disabled = true; button.textContent = "EVALUATING EXPIRY CANDIDATES..."; }
+  setText("expiryOptimizationStatus", "RUNNING");
+  setText("expiryOptimizationSummary", "Comparing compatible expiries on the earlier training segment and checking the selected combination on a later holdout.");
+  try {
+    const timeframeSeconds = INTERVALS[state.interval].milliseconds / 1000;
+    const rows = await window.SUPER_ONE_PROVIDERS.Binance.getCandles(state.symbol, state.interval, 1000);
+    const duration = INTERVALS[state.interval].milliseconds;
+    const completed = rows.map(c => ({ ...c, closeTime: c.timestamp + duration - 1 }))
+      .filter(c => c.closeTime < Date.now());
+    const report = window.SUPER_ONE_STRATEGY_LAB.optimizeExpiries(completed, {
+      timeframeSeconds, holdoutRatio: 0.3, minimumTrainingTrades: 20, minimumHoldoutTrades: 10
+    });
+    setText("expiryOptimizationStatus", report.status);
+    const selected = report.selected;
+    setText("expiryOptimizationSummary",
+      selected
+        ? state.symbol + " · " + state.interval.toUpperCase() + " · selected " +
+          (selected.expirySeconds / 60) + "m · " + selected.strategy.toUpperCase() +
+          " · training " + selected.training.trades + " trades / " +
+          (selected.training.winRate === null ? "n/a" : selected.training.winRate.toFixed(1) + "%") +
+          " · holdout " + selected.holdout.trades + " trades / " +
+          (selected.holdout.winRate === null ? "n/a" : selected.holdout.winRate.toFixed(1) + "%") +
+          ". " + report.note
+        : state.symbol + " · " + state.interval.toUpperCase() + " · " + report.note);
+    const host = $("expiryOptimizationResults");
+    if (host) {
+      host.replaceChildren();
+      report.candidates.slice(0, 9).forEach((candidate, index) => {
+        const row = document.createElement("div");
+        row.className = "strategy-rank-row";
+        const label = document.createElement("span");
+        label.textContent = "#" + (index + 1) + " · " + (candidate.expirySeconds / 60) +
+          "m · " + candidate.strategy.toUpperCase() + " · " + candidate.training.trades + " train";
+        const metric = document.createElement("b");
+        metric.textContent = (candidate.training.netUnits > 0 ? "+" : "") +
+          candidate.training.netUnits + " units · " +
+          (candidate.training.winRate === null ? "n/a" : candidate.training.winRate.toFixed(1) + "%");
+        row.append(label, metric);
+        host.appendChild(row);
+      });
+      if (!report.candidates.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-state";
+        empty.textContent = report.note;
+        host.appendChild(empty);
+      }
+      if (selected) {
+        const line = document.createElement("p");
+        line.className = "helper-text";
+        line.textContent = "Selected holdout result: " + selected.holdout.wins + " wins · " +
+          selected.holdout.losses + " losses · " + selected.holdout.draws + " draws · " +
+          (selected.holdout.netUnits > 0 ? "+" : "") + selected.holdout.netUnits + " net units.";
+        host.appendChild(line);
+      }
+    }
+  } catch (error) {
+    setText("expiryOptimizationStatus", "OPTIMIZATION ERROR");
+    setText("expiryOptimizationSummary", error.message || "Expiry optimization could not be completed.");
+  } finally {
+    state.strategyBusy = false;
+    if (button) { button.disabled = false; button.textContent = "OPTIMIZE EXPIRY · OUT-OF-SAMPLE CHECK"; }
+  }
+}
+
 async function runWalkForwardCalibration() {
   const button = $("runCalibrationButton");
   const timeframe = state.interval;
@@ -1790,7 +1867,7 @@ async function runStrategyComparison(){
      const list=document.createElement("div");list.className="strategy-trade-list";
      item.results.forEach(trade=>{
       const line=document.createElement("div");line.className="strategy-trade-row";
-      const when=document.createElement("span");when.textContent=new Date(trade.entryTime).toLocaleString();
+      const when=document.createElement("span");when.textContent=new Date(trade.entryTime * 1000).toLocaleString();
       const side=document.createElement("span");side.textContent=trade.direction+" · "+(trade.expirySeconds/60)+"m";
       const outcome=document.createElement("b");outcome.textContent=trade.result;
       outcome.className="trade-"+trade.result.toLowerCase();
@@ -1939,6 +2016,7 @@ function setupEventListeners() {
   const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
   const strategyButton=$("runStrategyButton");if(strategyButton)strategyButton.addEventListener("click",runStrategyComparison);
   const calibrationButton=$("runCalibrationButton");if(calibrationButton)calibrationButton.addEventListener("click",runWalkForwardCalibration);
+  const expiryOptimizerButton=$("runExpiryOptimizationButton");if(expiryOptimizerButton)expiryOptimizerButton.addEventListener("click",runExpiryOptimization);
   $("exportHistoryButton")?.addEventListener("click",exportFilteredHistory);
   ["historyResultFilter","historyExpiryFilter","historySymbolFilter"].forEach(id=>{
     const control=$(id); if(!control)return;
