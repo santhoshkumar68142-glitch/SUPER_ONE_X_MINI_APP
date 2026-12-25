@@ -115,6 +115,12 @@
   <p class="helper-text" id="timingReason">Waiting for candle timing and verified live stream.</p>
  </section>
  <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">SELECTED INSTRUMENT CONFIRMATION</p><h3>MULTI-TIMEFRAME SIGNAL GATE</h3></div><span id="selectedMtfStatus">PENDING</span></div>
+  <div class="intel-grid"><div><span>MTF DIRECTION</span><strong id="selectedMtfDirection">WAIT</strong></div><div><span>TIMEFRAME AGREEMENT</span><strong id="selectedMtfAgreement">--</strong></div></div>
+  <button type="button" class="primary-button" id="runSelectedMtfButton">REFRESH SELECTED-PAIR MTF</button>
+  <p class="helper-text" id="selectedMtfDetail">A matching completed-candle consensus is required before CALL/PUT can pass the signal quality filter.</p>
+ </section>
+ <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">PRE-ADVANCE MODEL</p><h3>NEXT CANDLE DIRECTION CHECK</h3></div><span class="section-indicator">COMPLETED DATA</span></div>
   <div class="intel-grid"><div><span>MODEL DIRECTION</span><strong id="preAdvanceDirection">WAIT</strong></div><div><span>MODEL SCORE</span><strong id="preAdvanceScore">--</strong></div><div><span>RSI 14</span><strong id="preAdvanceRsi">--</strong></div></div>
   <p class="helper-text" id="preAdvanceReason">Waiting for at least 40 completed candles. This is a rule-based estimate, not a calibrated probability.</p>
