@@ -1399,7 +1399,7 @@ async function changeInstrument(symbol) {
   setText("chartAsset", symbol + " · " + state.interval);
   setText("currentPrice", "--");
   setText("signalDirection", "WAIT");
-  setText("signalProbability", "--%");
+  setText("signalProbability", "--/100");
   setText("callProbability", "50%");
   setText("putProbability", "50%");
   setText("entryWindow", "WAIT");
