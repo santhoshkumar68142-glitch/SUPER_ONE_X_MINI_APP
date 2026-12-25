@@ -1136,7 +1136,7 @@ function exportFilteredHistory() {
   const analytics = window.SUPER_ONE_PAPER_ANALYTICS;
   const records = analytics ? analytics.filter(state.history,getHistoryFilters()) : state.history;
   if (!records.length) { showNotice("No matching paper records to export."); return; }
-  const blob = new Blob(["\\uFEFF",analytics.toCsv(records)],{type:"text/csv;charset=utf-8"});
+  const blob = new Blob(["\uFEFF",analytics.toCsv(records)],{type:"text/csv;charset=utf-8"});
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
