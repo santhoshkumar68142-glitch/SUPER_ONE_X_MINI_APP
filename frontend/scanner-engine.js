@@ -149,7 +149,8 @@
       atrPercent: atrPercent === null ? null : Number(atrPercent.toFixed(4)),
       ema9,
       ema21,
-      reason
+      reason,
+      advancedIntel: window.SUPER_ONE_ADVANCED_PATTERNS ? window.SUPER_ONE_ADVANCED_PATTERNS.analyse(candles) : null
     };
   }
 
