@@ -1018,3 +1018,20 @@ select:focus {
 /* PRE-ADVANCE MODEL + ALERTS CENTRE */
 #page-alerts .scanner-result-row{grid-template-columns:1fr .8fr 1.2fr!important;align-items:center;font-size:10px;padding:12px 4px}
 #page-alerts .scanner-result-row span{overflow-wrap:anywhere}
+
+/* STRATEGY LAB — ranking, drawdown and trade details */
+.strategy-ranking{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px;display:grid;gap:9px}
+.strategy-ranking>strong{font-size:10px;letter-spacing:.7px;color:var(--muted)}
+.strategy-rank-row{display:flex;justify-content:space-between;gap:10px;font-size:11px}
+.strategy-rank-row span{color:var(--text)}
+.strategy-rank-row b{color:var(--cyan);white-space:nowrap}
+.strategy-risk{font-size:10px;color:var(--muted)}
+.strategy-trade-details{margin-top:8px;border-top:1px solid var(--border);padding-top:8px}
+.strategy-trade-details summary{font-size:10px;color:var(--cyan);cursor:pointer;letter-spacing:.4px}
+.strategy-trade-list{display:grid;gap:7px;margin-top:9px}
+.strategy-trade-row{display:grid;grid-template-columns:1fr auto auto;gap:5px 8px;align-items:center;padding:8px;background:var(--surface-2,rgba(255,255,255,.025));border-radius:7px;font-size:10px}
+.strategy-trade-row span:first-child{color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.strategy-trade-row small{grid-column:1/-1;color:var(--muted)}
+.trade-win{color:var(--success,#35d39a)}
+.trade-loss{color:var(--danger,#ff647c)}
+.trade-draw{color:var(--muted)}
