@@ -54,3 +54,23 @@ test("empty analytics return safe zero statistics",()=>{
  assert.equal(s.total,0);assert.equal(s.winRate,null);assert.equal(s.netUnits,0);
  assert.equal(s.maxDrawdownUnits,0);
 });
+
+test("equity curve is chronological and ignores pending and cancelled records",()=>{
+ const curve=analytics.equityCurve([
+  {result:"LOSS",exitTime:3},{result:"PENDING",time:4},
+  {result:"WIN",exitTime:1},{result:"CANCELLED",time:2}
+ ]);
+ assert.equal(curve.length,2);
+ assert.equal(curve[0].units,1);
+ assert.equal(curve[1].units,0);
+});
+test("CSV export includes stable headers and safely escapes CSV fields",()=>{
+ const csv=analytics.toCsv([{time:1,symbol:'BTC,"TEST" PAIR',direction:"CALL",result:"WIN"}]);
+ assert.ok(csv.startsWith("time,symbol,direction"));
+ assert.ok(csv.includes('"BTC,""TEST"" PAIR"'));
+ assert.ok(csv.includes("CALL"));
+});
+test("CSV export handles empty and invalid collections",()=>{
+ assert.equal(analytics.toCsv([]).split("\\r\\n").length,1);
+ assert.equal(analytics.toCsv(null).split("\\r\\n").length,1);
+});
