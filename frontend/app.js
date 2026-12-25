@@ -15,7 +15,8 @@ const CONFIG = {
   DEFAULT_INTERVAL: "1m",
   HISTORY_LIMIT: 200,
   STALE_AFTER_MS: 15000,
-  RECONNECT_DELAY_MS: 4000,
+  RECONNECT_BASE_DELAY_MS: 1000,
+  RECONNECT_MAX_DELAY_MS: 30000,
   MAX_HISTORY_RECORDS: 50,
   CHECKPOINT_SECONDS: 35,
   FINAL_CHECK_SECONDS: 5,
@@ -46,6 +47,8 @@ const state = {
   candleSeries: null,
   socket: null,
   reconnectTimer: null,
+  reconnectAttempts: 0,
+  socketGeneration: 0,
   clockTimer: null,
   staleTimer: null,
   history: [],
@@ -365,51 +368,118 @@ async function loadCandles() {
 
 /* LIVE WEBSOCKET */
 
-function stopSocket() {
+function stopSocket(preserveAttempts = false) {
+  state.socketGeneration++;
   if (state.reconnectTimer) {
     clearTimeout(state.reconnectTimer);
     state.reconnectTimer = null;
   }
-
-  if (state.socket) {
-    state.socket.onopen = null;
-    state.socket.onmessage = null;
-    state.socket.onerror = null;
-    state.socket.onclose = null;
-    state.socket.close();
-    state.socket = null;
+  const socket = state.socket;
+  state.socket = null;
+  state.streamConnectedAt = null;
+  if (!preserveAttempts) state.reconnectAttempts = 0;
+  if (socket) {
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onerror = null;
+    socket.onclose = null;
+    try { socket.close(); } catch (error) {
+      console.warn("Socket close cleanup failed:", error);
+    }
   }
 }
 
+function scheduleSocketReconnect(reason = "CONNECTION LOST") {
+  if (state.provider !== "binance" || !state.symbol || state.market !== "crypto") return;
+  if (state.reconnectTimer) return;
+  const policy = window.SUPER_ONE_RECONNECT;
+  if (!policy) {
+    setConnection(false, "RECONNECT POLICY UNAVAILABLE");
+    return;
+  }
+  state.reconnectAttempts += 1;
+  const delay = policy.delayForAttempt(state.reconnectAttempts, {
+    baseDelayMs: CONFIG.RECONNECT_BASE_DELAY_MS,
+    maxDelayMs: CONFIG.RECONNECT_MAX_DELAY_MS,
+    jitterRatio: 0.2
+  });
+  const seconds = Math.max(1, Math.ceil(delay / 1000));
+  setConnection(false, "RECONNECTING IN " + seconds + "s · TRY " + state.reconnectAttempts);
+  setText("signalReason", reason + ". Reconnecting automatically with a capped backoff.");
+  state.reconnectTimer = setTimeout(() => {
+    state.reconnectTimer = null;
+    connectSocket();
+  }, delay);
+}
+
 function connectSocket() {
-  stopSocket();
+  stopSocket(true);
   if (state.provider !== "binance" || !state.symbol || state.market !== "crypto") return;
   const api = window.SUPER_ONE_PROVIDERS?.Binance;
-  if (!api) { setConnection(false, "PROVIDER UNAVAILABLE"); return; }
+  if (!api) {
+    setConnection(false, "PROVIDER UNAVAILABLE");
+    return;
+  }
+  const generation = state.socketGeneration;
+  let socketRef = null;
   try {
-    state.socket = api.createCandleSocket(state.symbol, state.interval, {
+    socketRef = api.createCandleSocket(state.symbol, state.interval, {
       onStatus(status) {
-        if (status === "CONNECTED") { state.streamConnectedAt = Date.now(); setConnection(false, "STREAM CONNECTED · WAITING FOR DATA"); }
-        if (status === "ERROR" || status === "DISCONNECTED") setConnection(false, "STREAM RECONNECTING");
+        if (generation !== state.socketGeneration) return;
+        if (status === "CONNECTED") {
+          state.streamConnectedAt = Date.now();
+          setConnection(false, "STREAM CONNECTED · WAITING FOR DATA");
+        }
+        if (status === "ERROR" || status === "DISCONNECTED") {
+          setConnection(false, "STREAM INTERRUPTED");
+          scheduleSocketReconnect("Provider reported " + status.toLowerCase());
+          try { socketRef?.close(); } catch (_) {}
+        }
       },
       onCandle(candle) {
-        if (state.socket !== socketRef) return;
+        if (generation !== state.socketGeneration || state.socket !== socketRef) return;
         state.lastMessageTime = Date.now();
         state.lastStreamMessageTime = state.lastMessageTime;
+        state.streamConnectedAt = null;
+        state.reconnectAttempts = 0;
         setConnection(true, "LIVE STREAM");
         receiveLiveCandle(candle);
       },
-      onError(error) { console.error("Binance stream error:", error); }
+      onError(error) {
+        if (generation !== state.socketGeneration) return;
+        console.error("Binance stream error:", error);
+        scheduleSocketReconnect("WebSocket transport error");
+        try { socketRef?.close(); } catch (_) {}
+      }
     });
-    const socketRef = state.socket;
+    state.socket = socketRef;
     socketRef.addEventListener("close", () => {
-      if (state.socket !== socketRef) return;
-      setConnection(false, "RECONNECTING");
-      state.reconnectTimer = setTimeout(connectSocket, CONFIG.RECONNECT_DELAY_MS);
+      if (generation !== state.socketGeneration || state.socket !== socketRef) return;
+      state.socket = null;
+      setConnection(false, "STREAM CLOSED");
+      scheduleSocketReconnect("WebSocket closed");
     });
   } catch (error) {
     console.error("WebSocket creation failed:", error);
+    state.socket = null;
     setConnection(false, "STREAM ERROR");
+    scheduleSocketReconnect("WebSocket could not be created");
+  }
+}
+
+function recoverStaleSocket(reason) {
+  if (state.provider !== "binance" || state.market !== "crypto") return;
+  setConnection(false, "DATA STALE");
+  setText("signalReason", reason);
+  const socket = state.socket;
+  if (socket) {
+    try { socket.close(); } catch (error) {
+      console.warn("Stale socket close failed:", error);
+      state.socket = null;
+      scheduleSocketReconnect(reason);
+    }
+  } else {
+    scheduleSocketReconnect(reason);
   }
 }
 
@@ -1704,8 +1774,7 @@ function startStaleCheck() {
     const now = Date.now();
     if (state.provider === "binance" && state.feedStatus === "CONNECTING" &&
         state.streamConnectedAt && now - state.streamConnectedAt > CONFIG.STALE_AFTER_MS) {
-      setConnection(false, "DATA STALE · NO FIRST STREAM UPDATE");
-      setText("signalReason", "The WebSocket opened but no candle update arrived within the freshness window.");
+      recoverStaleSocket("WebSocket connected but no first candle update arrived within the freshness window.");
       return;
     }
 
@@ -1713,8 +1782,7 @@ function startStaleCheck() {
       const age = now - state.lastStreamMessageTime;
       renderProviderHealth();
       if (age > CONFIG.STALE_AFTER_MS && state.feedStatus === "LIVE") {
-        setConnection(false, "DATA STALE");
-        setText("signalReason", "Live market updates stopped. Waiting for fresh data.");
+        recoverStaleSocket("Live candle updates stopped; the stream is being restarted.");
       }
       return;
     }
@@ -1731,6 +1799,13 @@ function setupEventListeners() {
   const assetSelector=$("assetSelect");
   if(providerSelector) providerSelector.addEventListener("change",()=>{
     state.provider=providerSelector.value==="coinbase"?"coinbase":"binance";
+    stopSocket();
+    state.requestNumber++;
+    state.candles=[];
+    state.lastMessageTime=null;
+    state.lastStreamMessageTime=null;
+    state.streamConnectedAt=null;
+    setConnection(false,"LOADING PROVIDER");
     if(state.market==="crypto") loadMarketCatalogue();
   });
   if(marketSelector) marketSelector.addEventListener("change",handleMarketChange);
