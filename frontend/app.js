@@ -788,6 +788,14 @@ function updateSignalAnalysis() {
   );
 
   updatePreCandleDisplay(analysis);
+  window.dispatchEvent(new CustomEvent("super-one:analysis", { detail: {
+    direction: displayDirection, score: analysis.score, phase: timing.phase,
+    symbol: state.symbol, timeframe: state.interval,
+    candleTime: state.candles[state.candles.length - 1]?.time ?? null,
+    feedStatus: state.provider === "binance" && state.connected ? "LIVE" :
+      state.provider === "coinbase" && String($("connectionStatus")?.textContent || "").includes("SNAPSHOT") ? "SNAPSHOT" : "STALE",
+    candles: state.candles.slice(-120)
+  }}));
 }
 
 /* PAPER SIGNAL HISTORY */
@@ -885,6 +893,11 @@ function handleClosedCandle(candle) {
   recordSignal(analysis, candle);
 }
 
+function renderAlertHistory(rows){
+  const target=$("intelAlerts");if(!target)return;
+  if(!rows.length){target.innerHTML='<p class="empty-state">No signal alerts recorded.</p>';return;}
+  target.innerHTML=rows.slice(0,8).map(item=>'<div class="scanner-result-row"><strong>'+String(item.symbol).replace(/[&<>"]/g,"")+'</strong><span>'+String(item.direction)+'</span><span>'+String(item.timeframe)+' · '+String(item.score)+'/100</span></div>').join("");
+}
 function renderHistory() {
   const container = $("signalHistory");
   if (!container) return;
@@ -1332,6 +1345,24 @@ function setupEventListeners() {
   const scanButton=$("scanNowButton");if(scanButton)scanButton.addEventListener("click",runMarketScan);
   const mtfButton=$("mtfScanButton");if(mtfButton)mtfButton.addEventListener("click",runMultiTimeframeScan);
   const backtestButton=$("runBacktestButton");if(backtestButton)backtestButton.addEventListener("click",runHistoricalBacktest);
+  const prefs=window.SUPER_ONE_SETTINGS;
+  if(prefs){const saved=prefs.get();
+    if($("alertToggle"))$("alertToggle").checked=saved.notifications;
+    if($("soundToggle"))$("soundToggle").checked=saved.sound;
+    if($("minimumScoreSelect"))$("minimumScoreSelect").value=String(saved.minimumScore);
+    if($("providerSelect"))$("providerSelect").value=saved.provider;
+    $("alertToggle")?.addEventListener("change",e=>prefs.save({notifications:e.target.checked}));
+    $("soundToggle")?.addEventListener("change",e=>prefs.save({sound:e.target.checked}));
+    $("minimumScoreSelect")?.addEventListener("change",e=>prefs.save({minimumScore:Number(e.target.value)}));
+    $("providerSelect")?.addEventListener("change",e=>prefs.save({provider:e.target.value}));
+  }
+  $("enableNotificationsButton")?.addEventListener("click",async()=>{
+    const result=await window.SUPER_ONE_ALERTS.requestPermission();
+    setText("alertStatus",result.permission.toUpperCase());
+    if(result.permission==="granted"){prefs?.save({notifications:true});if($("alertToggle"))$("alertToggle").checked=true;}
+  });
+  window.addEventListener("super-one:alert-history",e=>renderAlertHistory(e.detail));
+  renderAlertHistory(window.SUPER_ONE_ALERTS?.history()||[]);
 }
 
 /* START */
