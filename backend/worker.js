@@ -47,7 +47,6 @@ export default {
   if(url.pathname.startsWith("/broker-feed/")) {
    if(request.method!=="GET")return json({ok:false,error:"Broker feed proxy accepts GET only"},405,{...cors,"Allow":"GET, OPTIONS"});
    if(!allowed)return json({ok:false,error:"A configured Mini App origin is required"},403,cors);
-   if(!env.BROKER_FEED_GATEWAY_URL||!env.BROKER_FEED_API_KEY)return json({ok:false,error:"Broker feed gateway is not configured"},503,cors);
    if(!env.TELEGRAM_BOT_TOKEN||!env.ALLOWED_TELEGRAM_USER_IDS)return json({ok:false,error:"Telegram access control is not configured"},503,cors);
    const identity=await verifyTelegramInitData(request.headers.get("X-Telegram-Init-Data")||"",env.TELEGRAM_BOT_TOKEN);
    if(!identity)return json({ok:false,error:"Invalid or expired Telegram Mini App authentication"},401,cors);
@@ -63,7 +62,7 @@ export default {
    let upstream;
    try {
     upstream=await fetch(upstreamBase+"/"+path+(query.size?"?"+query.toString():""),{
-     method:"GET",headers:{"X-Broker-Feed-Key":env.BROKER_FEED_API_KEY,"Accept":"application/json"},
+     method:"GET",headers:{"X-Broker-Feed-Key":gatewayKey,"Accept":"application/json"},
      signal:AbortSignal.timeout(20000)
     });
    } catch {return json({ok:false,error:"Broker feed gateway unavailable"},502,cors);}
