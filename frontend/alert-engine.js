@@ -56,6 +56,7 @@
     let endpoint = "";
     try { endpoint = localStorage.getItem("super_one_worker_url") || ""; } catch {}
     if (!endpoint) endpoint = document.querySelector('meta[name="super-one-worker-url"]')?.content?.trim() || "";
+    if (!endpoint && window.location?.hostname?.endsWith(".workers.dev")) endpoint = window.location.origin;
     const initData = window.Telegram?.WebApp?.initData;
     const status = document.getElementById("telegramDeliveryStatus");
     const note = document.getElementById("telegramDeliveryNote");
