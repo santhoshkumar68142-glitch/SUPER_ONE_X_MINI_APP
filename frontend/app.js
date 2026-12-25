@@ -17,6 +17,9 @@ const CONFIG = {
   STALE_AFTER_MS: 15000,
   RECONNECT_BASE_DELAY_MS: 1000,
   RECONNECT_MAX_DELAY_MS: 30000,
+  REST_RETRY_ATTEMPTS: 4,
+  REST_RETRY_BASE_DELAY_MS: 1200,
+  REST_RETRY_MAX_DELAY_MS: 10000,
   MAX_HISTORY_RECORDS: 50,
   CHECKPOINT_SECONDS: 35,
   FINAL_CHECK_SECONDS: 5,
@@ -61,6 +64,7 @@ const state = {
   supportedSymbols: [],
   loading: false,
   requestNumber: 0,
+  catalogueRequestNumber: 0,
   scannerTimer: null,
   scannerRequestNumber: 0,
   scannerBusy: false,
@@ -248,34 +252,60 @@ function hideChartPlaceholder() {
 async function loadMarketCatalogue() {
   const selector = $("assetSelect");
   if (!selector) return;
+  const requestId = ++state.catalogueRequestNumber;
+  const providerId = state.provider;
   selector.innerHTML = '<option value="">Loading instruments...</option>';
-  try {
-    const api = window.SUPER_ONE_PROVIDERS;
-    if (!api) throw new Error("Market provider adapters did not load.");
-    const provider = state.provider === "coinbase" ? api.Coinbase : api.Binance;
-    const products = await provider.getProducts();
-    if (!Array.isArray(products) || !products.length) throw new Error("No verified instruments returned by provider.");
-    state.supportedSymbols = products.map(item => item.id);
-    selector.innerHTML = "";
-    products.forEach(item => {
-      const option = document.createElement("option");
-      option.value = item.id;
-      option.textContent = item.id + " · " + item.quoteAsset;
-      selector.appendChild(option);
-    });
-    const preferred = state.provider === "binance" ? "BTCUSDT" : "BTC-USD";
-    state.symbol = state.supportedSymbols.includes(preferred) ? preferred : state.supportedSymbols[0];
-    selector.value = state.symbol;
-    setText("activePairs", state.supportedSymbols.length);
-    showNotice(state.provider === "binance"
-      ? "Binance Spot USDT catalogue verified. Live candle stream is available."
-      : "Coinbase Exchange USD/USDT products verified. Candles are REST snapshots; no live candle stream is provided by this app.");
-    if (state.symbol) await changeInstrument(state.symbol);
-  } catch (error) {
-    console.error("Catalogue error:", error);
-    selector.innerHTML = '<option value="">Market catalogue unavailable</option>';
-    setConnection(false, "DATA UNAVAILABLE");
-    showNotice(error.message || "Unable to load verified instruments.");
+  const api = window.SUPER_ONE_PROVIDERS;
+  if (!api) {
+    selector.innerHTML = '<option value="">Provider unavailable</option>';
+    setConnection(false, "PROVIDER UNAVAILABLE");
+    showNotice("Market provider adapters did not load.");
+    return;
+  }
+  const provider = providerId === "coinbase" ? api.Coinbase : api.Binance;
+  for (let attempt = 0; attempt < CONFIG.REST_RETRY_ATTEMPTS; attempt++) {
+    try {
+      if (requestId !== state.catalogueRequestNumber || providerId !== state.provider) return;
+      if (attempt > 0) {
+        setConnection(false, "RETRYING INSTRUMENT CATALOGUE");
+        showNotice("Provider catalogue retry " + (attempt + 1) + "/" + CONFIG.REST_RETRY_ATTEMPTS + "...");
+      }
+      const products = await provider.getProducts();
+      if (requestId !== state.catalogueRequestNumber || providerId !== state.provider) return;
+      if (!Array.isArray(products) || !products.length) throw new Error("No verified instruments returned by provider.");
+      state.supportedSymbols = products.map(item => item.id);
+      selector.innerHTML = "";
+      products.forEach(item => {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = item.id + " · " + item.quoteAsset;
+        selector.appendChild(option);
+      });
+      const preferred = providerId === "binance" ? "BTCUSDT" : "BTC-USD";
+      state.symbol = state.supportedSymbols.includes(preferred) ? preferred : state.supportedSymbols[0];
+      selector.value = state.symbol;
+      setText("activePairs", state.supportedSymbols.length);
+      showNotice(providerId === "binance"
+        ? "Binance Spot USDT catalogue verified. Live candle stream is available."
+        : "Coinbase Exchange USD/USDT products verified. Candles are REST snapshots; no live candle stream is provided by this app.");
+      if (state.symbol) await changeInstrument(state.symbol);
+      return;
+    } catch (error) {
+      if (requestId !== state.catalogueRequestNumber || providerId !== state.provider) return;
+      console.error("Catalogue attempt " + (attempt + 1) + " failed:", error);
+      if (attempt === CONFIG.REST_RETRY_ATTEMPTS - 1) {
+        selector.innerHTML = '<option value="">Market catalogue unavailable</option>';
+        setConnection(false, "DATA UNAVAILABLE");
+        showNotice((error.message || "Unable to load verified instruments.") + " Automatic retries exhausted. Try changing provider or reconnecting.");
+        return;
+      }
+      const delay = window.SUPER_ONE_RECONNECT.delayForAttempt(attempt + 1, {
+        baseDelayMs: CONFIG.REST_RETRY_BASE_DELAY_MS,
+        maxDelayMs: CONFIG.REST_RETRY_MAX_DELAY_MS,
+        jitterRatio: 0.15
+      });
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
   }
 }
 
@@ -324,43 +354,66 @@ function normalizeKline(row) {
 async function loadCandles() {
   if (!state.symbol || state.market !== "crypto") return;
   const requestId = ++state.requestNumber;
+  const selectedSymbol = state.symbol;
+  const selectedInterval = state.interval;
+  const selectedProvider = state.provider;
   state.loading = true;
   try {
     const providerApi = window.SUPER_ONE_PROVIDERS;
     if (!providerApi) throw new Error("Provider adapter unavailable.");
-    const provider = state.provider === "coinbase" ? providerApi.Coinbase : providerApi.Binance;
-    const candles = await provider.getCandles(state.symbol, state.interval, CONFIG.HISTORY_LIMIT);
-    if (requestId !== state.requestNumber) return;
-    if (!Array.isArray(candles) || !candles.length) throw new Error("No candle data returned.");
-    const duration = getIntervalMilliseconds();
-    state.candles = candles.map(item => ({
-      time: item.time,
-      open: item.open, high: item.high, low: item.low, close: item.close, volume: item.volume,
-      closeTime: item.timestamp + duration - 1,
-      closed: item.timestamp + duration <= Date.now()
-    }));
-    if (state.candleSeries) {
-      state.candleSeries.setData(state.candles.map(c => ({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
-      state.chart.timeScale().fitContent();
+    const provider = selectedProvider === "coinbase" ? providerApi.Coinbase : providerApi.Binance;
+    let lastError = null;
+    for (let attempt = 0; attempt < CONFIG.REST_RETRY_ATTEMPTS; attempt++) {
+      if (requestId !== state.requestNumber || selectedSymbol !== state.symbol ||
+          selectedInterval !== state.interval || selectedProvider !== state.provider) return;
+      try {
+        if (attempt > 0) {
+          setConnection(false, "RETRYING MARKET SNAPSHOT " + (attempt + 1) + "/" + CONFIG.REST_RETRY_ATTEMPTS);
+          showNotice("Market data request retry " + (attempt + 1) + "/" + CONFIG.REST_RETRY_ATTEMPTS + "...");
+        }
+        const candles = await provider.getCandles(selectedSymbol, selectedInterval, CONFIG.HISTORY_LIMIT);
+        if (requestId !== state.requestNumber || selectedSymbol !== state.symbol ||
+            selectedInterval !== state.interval || selectedProvider !== state.provider) return;
+        if (!Array.isArray(candles) || !candles.length) throw new Error("No candle data returned.");
+        const duration = getIntervalMilliseconds();
+        state.candles = candles.map(item => ({
+          time: item.time,
+          open: item.open, high: item.high, low: item.low, close: item.close, volume: item.volume,
+          closeTime: item.timestamp + duration - 1,
+          closed: item.timestamp + duration <= Date.now()
+        }));
+        if (state.candleSeries) {
+          state.candleSeries.setData(state.candles.map(c => ({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));
+          state.chart.timeScale().fitContent();
+        }
+        hideChartPlaceholder();
+        state.lastMessageTime = Date.now();
+        renderProviderHealth();
+        updateLatestCandle();
+        updateSignalAnalysis();
+        setConnection(false, selectedProvider === "binance"
+          ? "REST SNAPSHOT · STREAM STARTING"
+          : "COINBASE REST SNAPSHOT");
+        setText("engineStatus", "ANALYZING");
+        setText("signalEngineStatus", selectedProvider === "binance" ? "RULE-BASED" : "SNAPSHOT ONLY");
+        return;
+      } catch (error) {
+        if (requestId !== state.requestNumber) return;
+        lastError = error;
+        console.error("Candle request attempt " + (attempt + 1) + " failed:", error);
+        if (attempt === CONFIG.REST_RETRY_ATTEMPTS - 1) break;
+        const delay = window.SUPER_ONE_RECONNECT.delayForAttempt(attempt + 1, {
+          baseDelayMs: CONFIG.REST_RETRY_BASE_DELAY_MS,
+          maxDelayMs: CONFIG.REST_RETRY_MAX_DELAY_MS,
+          jitterRatio: 0.15
+        });
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
     }
-    hideChartPlaceholder();
-    state.lastMessageTime = Date.now();
-    updateLatestCandle();
-    renderProviderHealth();
-    updateSignalAnalysis();
-    if (state.provider === "binance") {
-      setConnection(false, "REST SNAPSHOT · STREAM STARTING");
-    } else {
-      setConnection(false, "COINBASE REST SNAPSHOT");
-    }
-    setText("engineStatus", "ANALYZING");
-    setText("signalEngineStatus", state.provider === "binance" ? "RULE-BASED" : "SNAPSHOT ONLY");
-  } catch (error) {
     if (requestId !== state.requestNumber) return;
-    console.error("Candle loading error:", error);
-    setConnection(false, "DATA ERROR");
-    showChartError("Market candles unavailable. No simulated data displayed.");
-    showNotice(error.message);
+    setConnection(false, "DATA UNAVAILABLE · RETRIES EXHAUSTED");
+    showChartError("Market candles unavailable after automatic retries. No simulated data displayed.");
+    showNotice((lastError?.message || "Market data unavailable.") + " Automatic retries exhausted. Change instrument or provider to retry.");
   } finally {
     if (requestId === state.requestNumber) state.loading = false;
   }
@@ -1851,6 +1904,16 @@ function setupEventListeners() {
     if(result.permission==="granted"){prefs?.save({notifications:true});if($("alertToggle"))$("alertToggle").checked=true;}
   });
   window.addEventListener("super-one:alert-history",e=>renderAlertHistory(e.detail));
+  window.addEventListener("offline", () => {
+    setConnection(false, "NETWORK OFFLINE");
+    showNotice("Device is offline. Market data will retry when network access returns.");
+  });
+  window.addEventListener("online", () => {
+    if (state.market !== "crypto") return;
+    showNotice("Network restored. Refreshing verified market data...");
+    if (!state.supportedSymbols.length) loadMarketCatalogue();
+    else changeInstrument(state.symbol);
+  });
   renderAlertHistory(window.SUPER_ONE_ALERTS?.history()||[]);
 }
 
