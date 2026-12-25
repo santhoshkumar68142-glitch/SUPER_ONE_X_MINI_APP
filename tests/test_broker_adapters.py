@@ -363,3 +363,37 @@ def test_latest_broker_candle_freshness_rejects_future_candle():
 def test_latest_broker_candle_freshness_rejects_empty_feed():
     with pytest.raises(ValueError, match="No broker candles"):
         validate_latest_candle_freshness([], timeframe="1m", now_ms=1_900_000_000_000)
+
+
+@pytest.mark.asyncio
+async def test_pocket_option_aggregates_live_ticks_for_non_minute_timeframes(monkeypatch):
+    monkeypatch.setenv("PO_SESSION", "test-session")
+    monkeypatch.setenv("PO_UID", "123")
+    monkeypatch.setenv("PO_IS_DEMO", "true")
+    fake = FakePocket()
+    from datetime import datetime, timezone
+    class TickStorage:
+        def __init__(self):
+            self.requested = None
+        async def get_candles(self, asset, timeframe=60, *, count=None):
+            self.requested = (asset, timeframe, count)
+            return [SimpleNamespace(
+                timestamp=datetime.fromtimestamp(1800000000, tz=timezone.utc),
+                open=1.1, high=1.25, low=1.05, close=1.2, volume=18,
+            )]
+        async def get_built_candles(self, asset, timeframe=60, count=None):
+            raise AssertionError("Fixed 60-second builders must not be used for higher timeframes")
+    storage = TickStorage()
+    class Collector:
+        def __init__(self): self.storage = storage
+    provider = PocketOptionProvider(
+        client=fake, collector=Collector(), asset_factory=lambda value: value,
+    )
+    await provider.connect()
+    await provider.get_catalogue("regular")
+    candles = await provider.get_candles("EURUSD", "5m", 25)
+    assert storage.requested == ("EURUSD", 300, 25)
+    assert len(candles) == 1
+    assert candles[0]["timeframe"] == "5m"
+    assert candles[0]["high"] == 1.25
+    await provider.close()
