@@ -11,7 +11,7 @@
 const CONFIG = {
   REST_URL: "https://data-api.binance.vision",
   WS_URL: "wss://data-stream.binance.vision:443/ws/",
-  DEFAULT_SYMBOL: "BTCUSDT",
+  DEFAULT_SYMBOL: "",
   DEFAULT_INTERVAL: "1m",
   HISTORY_LIMIT: 200,
   STALE_AFTER_MS: 15000,
@@ -79,6 +79,15 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+
+const FOREX_CURRENCIES = new Set(["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","SGD","HKD","CNH","CNY","SEK","NOK","DKK","PLN","CZK","HUF","TRY","MXN","ZAR","ILS","THB","KRW","INR","BRL"]);
+function isForexInstrument(item) {
+  const raw = String(item?.symbol || item?.name || "").toUpperCase().trim();
+  const compact = raw.replace(/[^A-Z]/g, "").replace(/OTC$/, "");
+  if (compact.length !== 6) return false;
+  const base = compact.slice(0, 3), quote = compact.slice(3, 6);
+  return base !== quote && FOREX_CURRENCIES.has(base) && FOREX_CURRENCIES.has(quote);
+}
 
 function setText(id, value) {
   const element = $(id);
