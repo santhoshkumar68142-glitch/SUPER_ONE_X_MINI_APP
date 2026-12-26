@@ -520,7 +520,7 @@ async function loadCandles() {
         updateSignalAnalysis();
         setConnection(false, selectedProvider === "binance"
           ? "REST SNAPSHOT · STREAM STARTING"
-          : "COINBASE REST SNAPSHOT");
+          : "FOREX DEMO DATA NOT VERIFIED");
         setText("engineStatus", "ANALYZING");
         setText("signalEngineStatus", selectedProvider === "binance" ? "RULE-BASED" : "SNAPSHOT ONLY");
         return;
@@ -627,7 +627,7 @@ function connectSocket() {
       },
       onError(error) {
         if (generation !== state.socketGeneration) return;
-        console.error("Binance stream error:", error);
+        console.error("Legacy public market stream error:", error);
         scheduleSocketReconnect("WebSocket transport error");
         try { socketRef?.close(); } catch (_) {}
       }
@@ -1579,7 +1579,7 @@ function renderScannerResults(result) {
 
   setText(
     "scannerMeta",
-    "Binance Spot REST snapshot · " + timeframe +
+    "Forex broker candle snapshot · " + timeframe +
     " · " + result.scanned + " pairs checked · " +
     result.failed + " unavailable · updated " + scannedAt +
     ". Not a Quotex/Pocket Option broker feed."
@@ -1714,7 +1714,7 @@ function renderMultiTimeframeResults(result) {
   setText("mtfStatus", result.scanned + " PAIRS CHECKED");
   setText(
     "mtfMeta",
-    "Binance Spot snapshot · " + result.timeframes.map(value => value.toUpperCase()).join(", ") +
+    "Forex broker candle snapshot · " + result.timeframes.map(value => value.toUpperCase()).join(", ") +
     " · Updated " + new Date(result.scannedAt).toLocaleTimeString("en-IN", { hour12: false }) +
     ". Consensus requires at least four aligned timeframes; not a binary broker feed."
   );
@@ -1807,7 +1807,7 @@ async function runHistoricalBacktest() {
   if (state.backtestBusy) return;
   if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
     setText("backtestStatus", "SOURCE UNAVAILABLE");
-    setText("backtestNote", "Backtesting currently uses Binance Spot historical candles only.");
+    setText("backtestNote", "Forex backtesting is unavailable until verified broker DEMO historical candles are connected.");
     return;
   }
   if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_SCANNER) {
@@ -1846,7 +1846,7 @@ async function runExpiryOptimization() {
   const button = $("runExpiryOptimizationButton");
   if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
     setText("expiryOptimizationStatus", "SOURCE UNAVAILABLE");
-    setText("expiryOptimizationSummary", "Expiry research requires verified Binance Spot historical candles.");
+    setText("expiryOptimizationSummary", "Expiry research requires verified Forex DEMO historical candles.");
     return;
   }
   if (!window.SUPER_ONE_STRATEGY_LAB?.optimizeExpiries) {
@@ -1927,7 +1927,7 @@ async function runWalkForwardCalibration() {
   const status = $("calibrationStatus");
   if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
     setText("calibrationStatus", "SOURCE UNAVAILABLE");
-    setText("calibrationSummary", "Calibration requires verified Binance Spot historical candles.");
+    setText("calibrationSummary", "Calibration requires verified Forex DEMO historical candles.");
     return;
   }
   if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_CALIBRATION) {
@@ -1994,7 +1994,7 @@ async function runStrategyComparison(){
  const button=$("runStrategyButton");
  if(state.provider!=="binance"||state.market!=="crypto"||!state.symbol){
   setText("strategyStatus","SOURCE UNAVAILABLE");
-  setText("strategyNote","Strategy Lab currently requires Binance Spot historical crypto candles.");return;
+  setText("strategyNote","Strategy Lab requires verified Forex DEMO candles; the current broker feed is not verified.");return;
  }
  if(!window.SUPER_ONE_STRATEGY_LAB){setText("strategyStatus","ENGINE ERROR");return;}
  if(state.strategyBusy)return;
@@ -2002,7 +2002,7 @@ async function runStrategyComparison(){
  if(button){button.disabled=true;button.textContent="COMPARING...";}
  setText("strategyStatus","RUNNING");
  setText("strategyInstrument",state.symbol+" · "+state.interval.toUpperCase()+" · "+(Number($("strategyExpiry")?.value||60)/60)+" MIN EXPIRY");
- setText("strategySource","Binance Spot REST · historical snapshot");
+ setText("strategySource","Forex DEMO historical candles · NOT VERIFIED");
  try{
   const expirySelect=$("strategyExpiry");
   const expirySeconds=Number(expirySelect?.value||60);
@@ -2103,12 +2103,12 @@ async function changeInstrument(symbol) {
     runSelectedPairMTF();
   } else {
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
-    setText("selectedMtfDetail", "Selected-pair MTF signal gating currently requires Binance Spot candles. Coinbase remains REST snapshot-only.");
-    setConnection(false, "COINBASE REST SNAPSHOT");
+    setText("selectedMtfDetail", "Forex MTF signal gating is disabled until verified broker candles are available.");
+    setConnection(false, "FOREX DEMO DATA NOT VERIFIED");
     state.snapshotTimer = setInterval(async () => {
       if (state.provider !== "coinbase" || state.symbol !== symbol) return;
       await loadCandles();
-      setConnection(false, "COINBASE REST SNAPSHOT");
+      setConnection(false, "FOREX DEMO DATA NOT VERIFIED");
     }, 30000);
   }
 }
@@ -2116,7 +2116,7 @@ async function changeInstrument(symbol) {
 async function changeTimeframe(interval) {
   if (!INTERVALS[interval]) return;
   if (state.provider === "coinbase" && !["1m","5m","15m","1h","4h","1d"].includes(interval)) {
-    showNotice("Coinbase does not provide " + interval + " candles. Choose 1m, 5m, 15m, 1h, 4h or 1d.");
+    showNotice("Selected Forex broker does not provide " + interval + " candles. Choose 1m, 5m, 15m, 1h, 4h or 1d.");
     return;
   }
   state.interval = interval;
