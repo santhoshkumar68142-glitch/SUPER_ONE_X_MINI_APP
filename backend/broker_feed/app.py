@@ -119,7 +119,7 @@ async def catalogue(broker: str, book: str) -> CatalogueResponse:
             instruments=[], message="Provider is not authenticated; no symbols are fabricated.",
         )
     try:
-        instruments = [item for item in await provider.get_catalogue(book) if is_forex_symbol(item.get("symbol", ""))]
+        instruments = [item for item in await provider.get_catalogue(book) if item.get("book") == book and is_forex_symbol(item.get("symbol", ""))]
     except Exception:
         await registry.invalidate(broker)
         return CatalogueResponse(
@@ -146,6 +146,8 @@ async def candles(
         raise HTTPException(status_code=400, detail="Unsupported timeframe")
     if not symbol or len(symbol) > 64:
         raise HTTPException(status_code=400, detail="Invalid symbol")
+    if not is_forex_symbol(symbol):
+        raise HTTPException(status_code=404, detail="Only Forex currency pairs are supported")
     provider = await registry.get(broker)
     if provider is None:
         raise HTTPException(
@@ -153,8 +155,6 @@ async def candles(
             detail="Broker provider is not authenticated; refusing to return reference or fabricated candles",
         )
     try:
-        if not is_forex_symbol(symbol):
-            raise HTTPException(status_code=404, detail="Only Forex currency pairs are supported")
         catalogue_items = await provider.get_catalogue(book)
         if not any(item.get("symbol") == symbol and is_forex_symbol(item.get("symbol", "")) for item in catalogue_items):
             raise HTTPException(status_code=404, detail="Symbol is not in the provider-returned catalogue")
