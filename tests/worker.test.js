@@ -23,6 +23,8 @@ test("alert endpoint rejects missing authentication",async()=>{const r=await wor
 test("alert endpoint rejects users outside the allowlist",async()=>{const r=await worker.fetch(req(await signed(99999),payload),ENV);assert.equal(r.status,403);});
 test("alert endpoint rejects unapproved origins",async()=>{const r=await worker.fetch(req(await signed(),payload,"https://evil.example"),ENV);assert.equal(r.status,403);});
 test("alert endpoint validates direction and expiry payload",async()=>{const r=await worker.fetch(req(await signed(),{...payload,direction:"LONG",expirySeconds:90}),ENV);assert.equal(r.status,400);});
+
+test("alert endpoint rejects crypto and non-Forex symbols",async()=>{const init=await signed();const btc=await worker.fetch(req(init,{...payload,symbol:"BTCUSDT"}),ENV);const gold=await worker.fetch(req(init,{...payload,symbol:"XAUUSD"}),ENV);assert.equal(btc.status,400);assert.equal(gold.status,400);});
 test("alert endpoint rejects oversized bodies even without Content-Length",async()=>{
  const initData=await signed();
  const response=await worker.fetch(req(initData,{...payload,unused:"x".repeat(3000)}),ENV);
