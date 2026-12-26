@@ -1,7 +1,7 @@
 "use strict";
 
 /* Independent Forex-only data adapter.
- * Primary source: BiQuote public MT5-derived indicative FX feed.
+ * Primary source: BiQuote aggregated indicative Forex feed.
  * Quotes are not Quotex/Pocket Option prices and are not exchange-official.
  */
 (() => {
