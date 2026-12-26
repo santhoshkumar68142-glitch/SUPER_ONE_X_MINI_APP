@@ -1,3 +1,7 @@
+# Current product scope: Forex only
+
+The app's active scope is restricted to provider-returned Forex currency pairs from Quotex DEMO and Pocket Option DEMO. Binance/Coinbase crypto, stocks, commodities and other market categories are disabled and must not be used by the app's UI, pair catalogue, scanner or signal engine. Public exchange adapters described in the historical notes below are legacy/reference implementation material only; they are not active app data sources. Do not display their data as Forex or broker prices. Broker data remains NOT VERIFIED until live quotes and candle timing are checked against the matching DEMO terminal.
+
 SUPER_ONE_X — Data Sources and Provider Plan
 
 1. Purpose
