@@ -155,7 +155,7 @@ function setConnection(connected, message) {
   state.connected = connected;
   const statusMessage = String(message).toUpperCase();
   state.feedStatus = connected ? "LIVE" :
-    statusMessage.includes("STREAM STARTING") || statusMessage.includes("WAITING FOR DATA") ? "CONNECTING" :
+    statusMessage.includes("STREAM STARTING") || statusMessage.includes("STREAM CONNECTED") || statusMessage.includes("WAITING FOR DATA") || statusMessage.includes("WAITING FOR FIRST TICK") ? "CONNECTING" :
     statusMessage.includes("SNAPSHOT") ? "SNAPSHOT" :
     statusMessage.includes("STALE") ? "STALE" : "OFFLINE";
   const snapshot = statusMessage.includes("SNAPSHOT");
@@ -452,8 +452,8 @@ function connectSocket(){
   const generation=state.socketGeneration;let socketRef;
   try{
     socketRef=api.createTickerSocket(state.symbol,{
-      onStatus(status){if(generation!==state.socketGeneration)return;if(status==="CONNECTED")setConnection(false,"STREAM CONNECTED · WAITING FOR FIRST TICK");else if(status==="RECONNECTING")setConnection(false,"STREAM RECONNECTING");else if(status==="ERROR"||status==="DISCONNECTED"){setConnection(false,"STREAM INTERRUPTED");scheduleSocketReconnect("Forex tick stream "+status.toLowerCase());}},
-      onTick(tick){if(generation!==state.socketGeneration||state.socket!==socketRef)return;const age=Date.now()-tick.timestamp;if(age<0||age>CONFIG.STALE_AFTER_MS*2)return;state.lastMessageTime=Date.now();state.lastStreamMessageTime=Date.now();state.reconnectAttempts=0;setConnection(true,"LIVE INDICATIVE · BIQUOTE FX");receiveLiveTick(tick);},
+      onStatus(status){if(generation!==state.socketGeneration)return;if(status==="CONNECTED"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM CONNECTED · WAITING FOR FIRST TICK");}else if(status==="RECONNECTING"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM RECONNECTING");}else if(status==="ERROR"||status==="DISCONNECTED"){setConnection(false,"STREAM INTERRUPTED");scheduleSocketReconnect("Forex tick stream "+status.toLowerCase());}},
+      onTick(tick){if(generation!==state.socketGeneration||state.socket!==socketRef)return;const age=Date.now()-tick.timestamp;if(age<0||age>CONFIG.STALE_AFTER_MS*2)return;state.lastMessageTime=Date.now();state.lastStreamMessageTime=Date.now();state.reconnectAttempts=0;state.streamConnectedAt=null;setConnection(true,"LIVE INDICATIVE · BIQUOTE FX");receiveLiveTick(tick);},
       onError(error){if(generation!==state.socketGeneration)return;console.warn("Forex stream error",error);scheduleSocketReconnect("Forex stream transport error");}
     });state.socket=socketRef;
   }catch(error){setConnection(false,"FOREX STREAM ERROR");scheduleSocketReconnect(error.message||"Stream could not start");}
