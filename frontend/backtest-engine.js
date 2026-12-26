@@ -17,7 +17,7 @@
   function run(input,options={}){
     if(!Array.isArray(input))throw new TypeError("Backtest candles must be an array.");
     const expirySeconds=Number(options.expirySeconds??60),timeframeSeconds=Number(options.timeframeSeconds??60);
-    if(!SUPPORTED_EXPIRIES.includes(expirySeconds))throw new RangeError("Unsupported expiry. Choose 1, 2, 3, 5 or 10 minutes.");
+    if(!SUPPORTED_EXPIRIES.includes(expirySeconds))throw new RangeError("Unsupported binary expiry. Choose 1, 2, 3, 5 or 10 minutes.");
     if(!Number.isInteger(timeframeSeconds)||timeframeSeconds<=0||expirySeconds%timeframeSeconds!==0)throw new RangeError("Selected timeframe cannot represent this expiry exactly.");
     const now=Date.now();
     const candles=input.filter(c=>c&&Number.isFinite(c.time)&&Number.isFinite(c.open)&&c.open>0&&Number.isFinite(c.high)&&Number.isFinite(c.low)&&Number.isFinite(c.close)&&c.close>0&&Number.isFinite(c.volume)&&Number.isFinite(c.closeTime)&&c.closeTime<now).sort((a,b)=>a.time-b.time);
