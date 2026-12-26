@@ -30,10 +30,15 @@
   async function getProducts(force=false){
     if(!force&&productCache&&Date.now()-productCacheAt<180000)return productCache;
     let data;
-    try{data=await request("/api/symbols?type=Forex&quotedWithinDays=7");}
-    catch(error){data=await request("/api/active");}
-    const rows=rowsOf(data);
-    const products=[...new Set(rows.filter(row=>typeof row==="string"||!row?.type||String(row.type).toLowerCase()==="forex").map(symbolOf).filter(isForexSymbol))].sort().map(id=>({id,provider:"biquote",type:"Forex"}));
+    try{data=await request("/api/active");}
+    catch(error){data=await request("/api/symbols?type=Forex&quotedWithinDays=7");}
+    let rows=rowsOf(data);
+    let products=[...new Set(rows.filter(row=>typeof row==="string"||!row?.type||String(row.type).toLowerCase()==="forex").map(symbolOf).filter(isForexSymbol))].sort().map(id=>({id,provider:"biquote",type:"Forex"}));
+    if(!products.length){
+      data=await request("/api/symbols?type=Forex&quotedWithinDays=7");
+      rows=rowsOf(data);
+      products=[...new Set(rows.filter(row=>typeof row==="string"||!row?.type||String(row.type).toLowerCase()==="forex").map(symbolOf).filter(isForexSymbol))].sort().map(id=>({id,provider:"biquote",type:"Forex"}));
+    }
     if(!products.length)throw new Error("BiQuote returned no Forex currency pairs. No symbols were fabricated.");
     productCache=products;productCacheAt=Date.now();return products;
   }
@@ -47,7 +52,7 @@
       const timestamp=timeMs(bar.openTime??bar.timestamp??bar.time);
       const open=Number(bar.open),high=Number(bar.high),low=Number(bar.low),close=Number(bar.close);
       if(!Number.isFinite(timestamp)||![open,high,low,close].every(Number.isFinite)||open<=0||high<Math.max(open,close)||low>Math.min(open,close)||low<=0)return null;
-      return{provider:"biquote",instrument:symbol,timeframe:interval,timestamp,time:Math.floor(timestamp/1000),open,high,low,close,volume:Number(bar.tickVolume??bar.volume??0),isOpen:bar.isOpen===true,closed:bar.isOpen!==true,backfilled:bar.backfilled===true};
+      return{provider:"biquote",instrument:symbol,timeframe:interval,timestamp,time:Math.floor(timestamp/1000),open,high,low,close,volume:Number(bar.tickVolume??bar.volume??0),tickVolume:Number(bar.tickVolume??0),isOpen:bar.isOpen===true,closed:bar.isOpen!==true,backfilled:bar.backfilled===true};
     }).filter(Boolean).sort((a,b)=>a.timestamp-b.timestamp);
     const unique=[];for(const candle of candles)if(!unique.length||candle.timestamp>unique[unique.length-1].timestamp)unique.push(candle);
     if(!unique.length)throw new Error("No valid "+interval+" Forex candles returned for "+symbol+".");
