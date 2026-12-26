@@ -43,7 +43,7 @@
     productCache=products;productCacheAt=Date.now();return products;
   }
   async function getCandles(symbol,interval="1m",limit=200){
-    if(!isForexSymbol(symbol))throw new Error("Only Forex currency pairs are supported.");
+    if(!isForexSymbol(symbol))throw new Error("Only six-letter Forex currency pairs are supported.");
     if(!TIMEFRAMES.has(interval))throw new Error("Unsupported Forex timeframe: "+interval);
     const count=Math.max(1,Math.min(500,Number(limit)||200));
     const data=await request("/api/"+encodeURIComponent(symbol)+"/ohlc?interval="+encodeURIComponent(interval)+"&limit="+count);
