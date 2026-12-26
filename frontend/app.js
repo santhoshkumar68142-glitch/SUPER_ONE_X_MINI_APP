@@ -289,7 +289,7 @@ async function loadBrokerMarketCatalogue(requestId, broker) {
   try {
     const result = await client.catalogue(broker, book);
     if (requestId !== state.catalogueRequestNumber || broker !== state.provider) return;
-    const instruments = Array.isArray(result.instruments) ? result.instruments.filter(item => item && item.active === true && item.book === book && typeof item.symbol === "string" && item.symbol.length > 0) : [];
+    const instruments = Array.isArray(result.instruments) ? result.instruments.filter(item => item && item.active === true && item.book === book && typeof item.symbol === "string" && item.symbol.length > 0 && isForexInstrument(item)) : [];
     state.supportedSymbols = instruments.map(item => item.symbol);
     selector.replaceChildren();
     const brokerSelect = $("brokerInstrumentSelect"); if (brokerSelect) brokerSelect.replaceChildren();
@@ -2169,7 +2169,7 @@ async function loadBrokerCatalogue() {
   if (button) { button.disabled = true; button.textContent = "LOADING CATALOGUE..."; }
   try {
     const result = await client.catalogue(broker, book);
-    const instruments = Array.isArray(result.instruments) ? result.instruments : [];
+    const instruments = Array.isArray(result.instruments) ? result.instruments.filter(item => item && item.active === true && item.book === book && isForexInstrument(item)) : [];
     setText("brokerFeedStatus", "NOT VERIFIED");
     setText("brokerInstrumentCount", String(instruments.length));
     setText("brokerFeedMessage", result.message || "Provider catalogue received; terminal comparison is still required.");
