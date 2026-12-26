@@ -1,3 +1,7 @@
+# Current scope lock: Forex-only broker feeds
+
+This adapter plan now applies only to Forex currency pairs returned by Quotex DEMO and Pocket Option DEMO. Binance/Coinbase reference feeds are not part of the active application and must not be used for pair catalogues, candle charts, scanners or signals. Provider-specific Forex symbols must be validated before display. A provider catalogue is not proof of a live feed; verify fresh ticks and candle timing against the corresponding DEMO terminal before enabling CALL/PUT. Until verification, expose WAIT / NOT VERIFIED only.
+
 # Broker Feed Adapter Plan — Open-Source Route
 
 Status: read-only adapter foundations implemented; live broker feeds and terminal verification remain outstanding.
