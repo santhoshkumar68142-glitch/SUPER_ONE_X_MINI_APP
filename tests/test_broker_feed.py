@@ -196,3 +196,34 @@ def test_candle_route_rejects_provider_identity_mismatch(client, monkeypatch):
     )
     assert response.status_code == 502
     assert "identity" in response.json()["detail"]
+
+
+
+def test_catalogue_filters_non_forex_instruments(client, monkeypatch):
+    from backend.broker_feed import app as app_module
+
+    class Provider:
+        async def get_catalogue(self, book):
+            return [
+                {"id": "1", "symbol": "EURUSD", "label": "EUR/USD", "book": book, "active": True},
+                {"id": "2", "symbol": "BTCUSDT", "label": "BTC/USDT", "book": book, "active": True},
+                {"id": "3", "symbol": "XAUUSD", "label": "Gold/USD", "book": book, "active": True},
+                {"id": "4", "symbol": "EURUSD_otc", "label": "EUR/USD OTC", "book": book, "active": True},
+            ]
+
+    async def fake_get(_broker):
+        return Provider()
+
+    monkeypatch.setattr(app_module.registry, "get", fake_get)
+    response = client.get("/v1/catalogue/quotex/regular", headers={"X-Broker-Feed-Key": "test-only-key"})
+    assert response.status_code == 200
+    assert [item["symbol"] for item in response.json()["instruments"]] == ["EURUSD", "EURUSD_otc"]
+
+
+def test_candle_route_rejects_non_forex_symbols(client):
+    response = client.get(
+        "/v1/candles/quotex/regular/BTCUSDT?timeframe=1m",
+        headers={"X-Broker-Feed-Key": "test-only-key"},
+    )
+    assert response.status_code == 404
+    assert "Only Forex" in response.json()["detail"]
