@@ -32,8 +32,8 @@ test("OHLC adapter normalizes provider candles and rejects non-Forex symbols", a
   const timestamp = Math.floor(Date.now() / 60000) * 60000 - 60000;
   globalThis.fetch = async url => {
     assert.match(String(url), /EURUSD\/ohlc\?interval=1m/);
-    return new Response(JSON.stringify({ data: [{
-      timestamp, open: 1.1, high: 1.12, low: 1.09, close: 1.11, volume: 0
+    return new Response(JSON.stringify({ symbol: "EURUSD", interval: "1m", bars: [{
+      openTime: new Date(timestamp).toISOString(), open: 1.1, high: 1.12, low: 1.09, close: 1.11, volume: 0, tickVolume: 35, isOpen: false
     }] }), { status: 200 });
   };
   try {
@@ -41,6 +41,8 @@ test("OHLC adapter normalizes provider candles and rejects non-Forex symbols", a
     assert.equal(candles.length, 1);
     assert.equal(candles[0].instrument, "EURUSD");
     assert.equal(candles[0].close, 1.11);
+    assert.equal(candles[0].closed, true);
+    assert.equal(candles[0].tickVolume, 35);
     await assert.rejects(provider.getCandles("BTCUSDT", "1m", 100), /Only six-letter Forex/);
   } finally {
     globalThis.fetch = original;
