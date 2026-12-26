@@ -208,7 +208,7 @@ def test_catalogue_filters_non_forex_instruments(client, monkeypatch):
                 {"id": "1", "symbol": "EURUSD", "label": "EUR/USD", "book": book, "active": True},
                 {"id": "2", "symbol": "BTCUSDT", "label": "BTC/USDT", "book": book, "active": True},
                 {"id": "3", "symbol": "XAUUSD", "label": "Gold/USD", "book": book, "active": True},
-                {"id": "4", "symbol": "EURUSD_otc", "label": "EUR/USD OTC", "book": book, "active": True},
+                {"id": "4", "symbol": "EURUSD_otc", "label": "EUR/USD OTC", "book": "otc", "active": True},
             ]
 
     async def fake_get(_broker):
@@ -217,7 +217,7 @@ def test_catalogue_filters_non_forex_instruments(client, monkeypatch):
     monkeypatch.setattr(app_module.registry, "get", fake_get)
     response = client.get("/v1/catalogue/quotex/regular", headers={"X-Broker-Feed-Key": "test-only-key"})
     assert response.status_code == 200
-    assert [item["symbol"] for item in response.json()["instruments"]] == ["EURUSD", "EURUSD_otc"]
+    assert [item["symbol"] for item in response.json()["instruments"]] == ["EURUSD"]
 
 
 def test_candle_route_rejects_non_forex_symbols(client):
