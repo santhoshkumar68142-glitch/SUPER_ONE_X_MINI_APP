@@ -36,12 +36,12 @@ test("scanner returns WAIT until 40 completed candles exist", () => {
     low: 99 + index,
     close: 101 + index,
     volume: 1000,
-    closeTime: now - (40 - index) * 60000
+    timestamp: now - (40 - index) * 60000 - 60000
   }));
   const result = scanner.analyseCandles(candles);
   assert.equal(result.direction, "WAIT");
   assert.equal(result.score, 0);
-  assert.match(result.reason, /40 completed candles/);
+  assert.match(result.reason, /40 valid Forex candles/);
 });
 
 test("scanner ignores the still-open candle", () => {
@@ -52,7 +52,7 @@ test("scanner ignores the still-open candle", () => {
     low: 99 + index,
     close: 101 + index,
     volume: 1000,
-    closeTime: now - (40 - index) * 60000
+    timestamp: now - (40 - index) * 60000 - 60000
   }));
   candles.push({
     open: 140,
@@ -60,13 +60,13 @@ test("scanner ignores the still-open candle", () => {
     low: 139,
     close: 144,
     volume: 9000,
-    closeTime: now + 60000
+    timestamp: now + 60000
   });
   const result = scanner.analyseCandles(candles);
-  assert.notEqual(result.reason, "At least 40 completed candles are required.");
+  assert.notEqual(result.reason, "At least 40 valid Forex candles are required.");
 });
 
-test("multi-timeframe consensus requires at least four aligned timeframes", () => {
+test("multi-timeframe consensus requires a majority of available Forex timeframes", () => {
   const aligned = ["CALL", "CALL", "CALL", "CALL", "WAIT", "PUT"].map((direction, index) => ({
     timeframe: ["1m", "5m", "15m", "1h", "4h", "1d"][index],
     direction,
@@ -90,5 +90,5 @@ test("mixed multi-timeframe readings remain WAIT", () => {
 });
 
 
-test("selected-pair MTF rejects unsupported intervals before any network request",async()=>{await assert.rejects(scanner.analyseSymbolMultiTimeframe("BTCUSDT",["2m"]),/Unsupported timeframe/);});
-test("selected-pair MTF rejects invalid symbols",async()=>{await assert.rejects(scanner.analyseSymbolMultiTimeframe("BTC/USDT",["1m"]),/Invalid Binance Spot symbol/);});
+test("selected-pair MTF rejects unsupported intervals before any network request",async()=>{await assert.rejects(scanner.analyseSymbolMultiTimeframe("EURUSD",["2m"]),/Unsupported Forex timeframe/);});
+test("selected-pair MTF rejects invalid symbols",async()=>{await assert.rejects(scanner.analyseSymbolMultiTimeframe("BTCUSDT",["1m"]),/Only Forex currency pairs/);});
