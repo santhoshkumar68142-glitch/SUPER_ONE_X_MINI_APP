@@ -28,13 +28,11 @@ const CONFIG = {
 
 const INTERVALS = {
   "1m": { milliseconds: 60000, label: "1 MIN" },
-  "3m": { milliseconds: 180000, label: "3 MIN" },
   "5m": { milliseconds: 300000, label: "5 MIN" },
   "15m": { milliseconds: 900000, label: "15 MIN" },
   "30m": { milliseconds: 1800000, label: "30 MIN" },
   "1h": { milliseconds: 3600000, label: "1 HOUR" },
-  "2h": { milliseconds: 7200000, label: "2 HOURS" },
-  "4h": { milliseconds: 14400000, label: "4 HOURS" },
+undefined  "4h": { milliseconds: 14400000, label: "4 HOURS" },
   "1d": { milliseconds: 86400000, label: "1 DAY" }
 };
 
