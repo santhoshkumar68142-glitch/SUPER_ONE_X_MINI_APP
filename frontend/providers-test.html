@@ -1,220 +1,77 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SUPER ONE X - Provider Test</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 18px;
-      background: #070b14;
-      color: #eaf2ff;
-      font-family: Arial, sans-serif;
-    }
-    h1 { color: #35b8ff; font-size: 23px; }
-    .panel {
-      background: #101827;
-      border: 1px solid #24364d;
-      border-radius: 12px;
-      padding: 15px;
-      margin: 14px 0;
-    }
-    select, button {
-      width: 100%;
-      padding: 12px;
-      margin-top: 9px;
-      border-radius: 8px;
-      border: 1px solid #34516e;
-      background: #0b1422;
-      color: white;
-      font-size: 15px;
-    }
-    button {
-      background: #087fc2;
-      border: 0;
-      font-weight: bold;
-    }
-    pre {
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      color: #a9d9ff;
-      font-size: 12px;
-      line-height: 1.5;
-    }
-    .status { font-weight: bold; color: #ffc857; }
-    .good { color: #37df9b; }
-    .bad { color: #ff7373; }
-    .muted { color: #9aabc0; font-size: 13px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b14">
+<title>SUPER ONE X — Forex Feed Diagnostics</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#070b14;color:#eaf2ff;font:14px Arial,sans-serif}
+h1{color:#35b8ff;font-size:22px}.muted{color:#9aabc0;font-size:12px}
+.panel{background:#101827;border:1px solid #24364d;border-radius:12px;padding:15px;margin:14px 0}
+select,button{width:100%;padding:12px;margin-top:9px;border-radius:8px;border:1px solid #34516e;background:#0b1422;color:white;font-size:15px}
+button{background:#087fc2;border:0;font-weight:bold}button:disabled{opacity:.5}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#a9d9ff;font-size:12px;line-height:1.5}
+.status{font-weight:bold;color:#ffc857}.good{color:#37df9b}.bad{color:#ff7373}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+<script src="forex-data-provider.js"></script>
 </head>
 <body>
-  <h1>SUPER ONE X</h1>
-  <p class="muted">Public Market Data Provider Test</p>
-
-  <div class="panel">
-    <label for="provider">Select Provider</label>
-    <select id="provider">
-      <option value="binance">Binance</option>
-      <option value="coinbase">Coinbase</option>
-    </select>
-
-    <label for="timeframe">Select Timeframe</label>
-    <select id="timeframe">
-      <option value="1m">1 Minute</option>
-      <option value="5m">5 Minutes</option>
-      <option value="15m">15 Minutes</option>
-      <option value="1h">1 Hour</option>
-      <option value="4h">4 Hours</option>
-      <option value="1d">1 Day</option>
-    </select>
-
-    <button id="testButton">TEST MARKET DATA</button>
-    <p id="status" class="status">Status: Waiting</p>
-  </div>
-
-  <div class="panel">
-    <h3>Provider Result</h3>
-    <pre id="result">No test started.</pre>
-  </div>
-
-  <div class="panel">
-    <h3>Latest Candle</h3>
-    <pre id="candle">Waiting for data...</pre>
-  </div>
-
-  <div class="panel">
-    <h3>Data Integrity</h3>
-    <pre id="integrity">Not checked.</pre>
-  </div>
-
-  <script src="data-providers.js"></script>
-  <script>
-    const providerSelect = document.getElementById("provider");
-    const timeframeSelect = document.getElementById("timeframe");
-    const statusBox = document.getElementById("status");
-    const resultBox = document.getElementById("result");
-    const candleBox = document.getElementById("candle");
-    const integrityBox = document.getElementById("integrity");
-    const testButton = document.getElementById("testButton");
-
-    function showStatus(message, good = false) {
-      statusBox.textContent = "Status: " + message;
-      statusBox.className = good ? "status good" : "status";
-    }
-
-    function getProvider() {
-      const providers = window.SUPER_ONE_PROVIDERS;
-      if (!providers) throw new Error("data-providers.js did not load.");
-
-      const name = providerSelect.value;
-      const provider = providers[name === "binance" ? "Binance" : "Coinbase"];
-
-      if (!provider) throw new Error(name + " provider is unavailable.");
-      return { name, provider };
-    }
-
-    function getInstrument(name) {
-      return name === "binance" ? "BTCUSDT" : "BTC-USD";
-    }
-
-    function validateCandles(candles) {
-      if (!Array.isArray(candles) || candles.length === 0) {
-        throw new Error("No candle data returned.");
-      }
-
-      const invalid = candles.filter(c =>
-        !Number.isFinite(Number(c.time)) ||
-        !Number.isFinite(Number(c.open)) ||
-        !Number.isFinite(Number(c.high)) ||
-        !Number.isFinite(Number(c.low)) ||
-        !Number.isFinite(Number(c.close)) ||
-        Number(c.high) < Number(c.low) ||
-        Number(c.high) < Math.max(Number(c.open), Number(c.close)) ||
-        Number(c.low) > Math.min(Number(c.open), Number(c.close))
-      );
-
-      return {
-        total: candles.length,
-        invalid: invalid.length,
-        latest: candles[candles.length - 1]
-      };
-    }
-
-    async function runTest() {
-      testButton.disabled = true;
-      showStatus("Testing...");
-      resultBox.textContent = "Connecting to provider...";
-      candleBox.textContent = "Loading...";
-      integrityBox.textContent = "Checking candle values...";
-
-      try {
-        const { name, provider } = getProvider();
-        const instrument = getInstrument(name);
-        const timeframe = timeframeSelect.value;
-
-        resultBox.textContent =
-          "Provider: " + name +
-          "\nInstrument: " + instrument +
-          "\nTimeframe: " + timeframe;
-
-        const products = await provider.getProducts();
-
-        if (!Array.isArray(products)) {
-          throw new Error("Provider returned an invalid product list.");
-        }
-
-        const productExists = products.some(p => {
-          const id = p.symbol || p.id || p.product_id;
-          return id === instrument;
-        });
-
-        resultBox.textContent +=
-          "\nAvailable instruments: " + products.length +
-          "\nSelected instrument listed: " + (productExists ? "YES" : "NO");
-
-        if (!productExists) {
-          throw new Error(
-            instrument + " is not available in this provider's product list."
-          );
-        }
-
-        const candles = await provider.getCandles(instrument, timeframe);
-        const check = validateCandles(candles);
-        const c = check.latest;
-
-        candleBox.textContent =
-          "Time: " + new Date(Number(c.time) * 1000).toISOString() +
-          "\nOpen: " + c.open +
-          "\nHigh: " + c.high +
-          "\nLow: " + c.low +
-          "\nClose: " + c.close +
-          "\nCandles received: " + check.total;
-
-        integrityBox.textContent =
-          "Invalid candles: " + check.invalid +
-          "\nData validation: " +
-          (check.invalid === 0 ? "PASSED" : "FAILED");
-
-        if (check.invalid > 0) {
-          throw new Error("Candle validation failed.");
-        }
-
-        showStatus("REST DATA TEST PASSED", true);
-        resultBox.textContent += "\nREST candle request: SUCCESS";
-
-      } catch (error) {
-        showStatus("TEST FAILED");
-        resultBox.textContent += "\n\nERROR: " + error.message;
-        integrityBox.textContent = "Could not complete validation.";
-      } finally {
-        testButton.disabled = false;
-      }
-    }
-
-    testButton.addEventListener("click", runTest);
-  </script>
+<h1>SUPER ONE X</h1>
+<p class="muted">Independent Forex provider diagnostics · read-only · no trading</p>
+<div class="panel">
+ <label for="pair">Provider-listed Forex pair</label><select id="pair"><option value="">Loading provider catalogue…</option></select>
+ <label for="timeframe">Supported timeframe</label>
+ <select id="timeframe"><option>1m</option><option>5m</option><option>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select>
+ <button id="testButton">CHECK REST + LIVE STREAM</button>
+ <p id="status" class="status">Status: Waiting</p>
+</div>
+<div class="panel"><h3>Provider health</h3><pre id="health">Not checked.</pre></div>
+<div class="panel"><h3>Catalogue</h3><pre id="catalogue">Loading…</pre></div>
+<div class="panel"><h3>Historical OHLC</h3><pre id="candles">Not checked.</pre></div>
+<div class="panel"><h3>Live tick stream</h3><pre id="tick">Not connected.</pre></div>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const api=window.SUPER_ONE_FOREX_PROVIDER;
+ let socket=null;
+ function status(message,good=false){$("status").textContent="Status: "+message;$("status").className="status "+(good?"good":"");}
+ async function init(){
+  try{
+   const health=await fetch("https://biquote.io/health",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Health HTTP "+r.status);return r.json();});
+   $("health").textContent=JSON.stringify(health,null,2);
+   if(health.status!=="healthy")status("Provider health is not healthy");
+   const pairs=await api.getProducts(true);
+   $("pair").replaceChildren();
+   for(const pair of pairs){const option=document.createElement("option");option.value=pair.id;option.textContent=pair.id.slice(0,3)+"/"+pair.id.slice(3);$("pair").append(option);}
+   if(pairs.some(p=>p.id==="EURUSD"))$("pair").value="EURUSD";
+   $("catalogue").textContent="Provider-listed Forex pairs: "+pairs.length+"\n"+pairs.map(p=>p.id).join(", ");
+   status("Catalogue loaded",true);
+  }catch(error){status("Catalogue/health failed");$("catalogue").textContent=error.message;}
+ }
+ async function run(){
+  $("testButton").disabled=true;
+  if(socket){socket.close();socket=null;}
+  $("tick").textContent="Connecting…";
+  try{
+   const symbol=$("pair").value,timeframe=$("timeframe").value;
+   if(!symbol)throw Error("No provider-listed Forex pair selected.");
+   const bars=await api.getCandles(symbol,timeframe,20);
+   $("candles").textContent=JSON.stringify(bars.slice(-5),null,2);
+   let firstTick=false;
+   socket=api.createTickerSocket(symbol,timeframe,{
+    onStatus:s=>{if(s==="CONNECTED"&&!firstTick)$("tick").textContent="SignalR connected; waiting for first fresh tick…";},
+    onTick:t=>{firstTick=true;$("tick").textContent=JSON.stringify(t,null,2);status("Fresh live tick received",true);},
+    onCandle:c=>{$("candles").textContent="Latest closed candle event:\n"+JSON.stringify(c,null,2);}
+   });
+   status("REST candles loaded; waiting for live tick");
+  }catch(error){status("Test failed");$("candles").textContent=error.message;}
+  finally{$("testButton").disabled=false;}
+ }
+ $("testButton").addEventListener("click",run);
+ init();
+})();
+</script>
 </body>
 </html>
