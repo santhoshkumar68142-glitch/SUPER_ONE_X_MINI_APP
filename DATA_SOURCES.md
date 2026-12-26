@@ -2,104 +2,102 @@
 
 ## Active scope
 
-SUPER ONE X uses only Forex currency pairs returned by the approved Forex data source. The UI, catalogue, chart, scanner, MTF engine, signal engine, backtests and alerts must exclude crypto, Binance, Coinbase, stocks, indices, metals, commodities and OTC symbols.
+SUPER ONE X uses only real Forex currency pairs returned by an approved provider. The UI, catalogue, chart, scanner, MTF engine, signal engine, backtests and alerts must exclude crypto, Binance, Coinbase, stocks, indices, metals, commodities and OTC symbols.
 
-The app uses BUY / SELL / WAIT as its visible directional labels. A stale or unavailable feed must return WAIT.
+Visible signal labels are BUY / SELL / WAIT. A stale, unavailable or unverified feed must return WAIT.
 
-## Primary live data candidate: BiQuote
+## Primary live source: BiQuote
 
-Website: https://biquote.io/
+Website and documentation:
+- https://biquote.io/
+- https://biquote.io/docs/
+- Health: https://biquote.io/health
 
-Documentation currently advertises:
-- REST latest tick: `GET /api/{symbol}`
-- REST catalogue: `GET /api/active`, `GET /api/symbols`
-- REST OHLC: `GET /api/{symbol}/ohlc?interval=1m&limit=100`
-- SignalR stream: `https://biquote.io/hubs/tick`
-- Event: `ReceiveTick`
-- Subscribe invocation: `Subscribe([symbols])`
-- Seven candle intervals: 1m, 5m, 15m, 30m, 1h, 4h and 1d
-- No key or signup is required; current published REST limit is 15,000 requests/minute/IP.
+The public API documents:
+- REST latest quote: GET /api/{symbol}
+- REST active catalogue: GET /api/active
+- Forex-filtered catalogue: GET /api/symbols?type=Forex&quotedWithinDays=7
+- REST OHLC: GET /api/{symbol}/ohlc?interval=1m&limit=200
+- SignalR: https://biquote.io/hubs/tick
+- Tick event: ReceiveTick; subscribe with Subscribe([symbol])
+- Closed-candle event: ReceiveCandle; subscribe with SubscribeCandles([symbol], interval)
+- Supported candle intervals: 1m, 5m, 15m, 30m, 1h, 4h, 1d.
 
-Terms: https://biquote.io/terms.html
+No API key or signup is required for documented read endpoints. SignalR pushes updates without REST polling. The feed is indicative third-party MT5-derived data, not broker-native or exchange-official pricing. It can be delayed, interrupted, incomplete or wrong, and has no uptime SLA. Display source attribution and continuously check marketState, stale, quoteAgeSeconds, timestamps and candle integrity.
 
-The provider terms allow use and display inside a product, including dashboards and bots. They prohibit reselling or redistributing the raw feed through a separate public API or bulk data product. They describe the data as indicative and potentially delayed, interrupted, incomplete or wrong, with no uptime SLA. Add the visible attribution “Market data by BiQuote”. Terms and quotas can change.
+BiQuote's docs note that FX last and volume may be zero; use mid (or bid/ask midpoint) as the price. Tick timestamps are UTC seconds. OHLC openTime is UTC and the current open bar is marked isOpen=true. Backfilled candles may use a different upstream price basis and should be marked separately.
 
-**Important:** a fresh SignalR tick means the provider stream is updating; it does not prove the quote is equal to Quotex, Pocket Option or another broker. Do not label the feed as broker-native, exchange-official or guaranteed tradable.
+## Source evaluation and permitted roles
 
-## Data normalization
+### Dukascopy Node — historical research only
 
-Every candle must normalize to:
+Project: https://github.com/Leo4815162342/dukascopy-node
+
+The Node package downloads historical tick and candle datasets. Its source-code license is MIT, but that does not automatically grant rights to redistribute the underlying market data. Use it only in a controlled backend research/backtest workflow after checking Dukascopy's current data terms. It is not a browser live-stream adapter and must not be represented as the Mini App's live feed.
+
+### Twelve Data — optional private testing only
+
+Website: https://twelvedata.com/forex
+Pricing: https://twelvedata.com/pricing
+
+The free Basic plan advertises 800 API credits/day and limited trial WebSocket access. The provider's pricing page says individual Basic usage is personal/internal and data must not be shown outside the account owner or their organization. Therefore do not use the free Basic plan to serve live prices to Telegram Mini App users. Reconsider only if an appropriate commercial/public-display license is obtained.
+
+### TradingView WebSocket scraper — do not integrate into the public app
+
+Project: https://github.com/Tekyyy/tvscraper
+
+The project describes itself as an unofficial TradingView WebSocket client and explicitly warns that TradingView terms restrict automated access and prohibit redistribution of market data. It may be reviewed as a private technical research reference, but do not deploy it as a shared Mini App data source or redistribute its feed.
+
+### Other GitHub projects
+
+GitHub indicator, chart, backtesting and data-normalization libraries may be evaluated individually. Check code license, maintenance, dependencies, security and the underlying data provider's separate license. A permissive code license does not grant rights to redistribute market data.
+
+## Data normalization and validation
+
+Every candle should carry:
 - provider, instrument, timeframe
-- timestamp (UTC milliseconds) and chart time (UTC seconds)
+- UTC timestamp in milliseconds and chart time in seconds
 - open, high, low, close, volume
-- closeTime, closed, receivedAt
+- closeTime, closed, receivedAt, and backfilled state when known
 
 Reject:
 - non-Forex symbols or malformed symbols
-- non-positive prices
-- invalid OHLC geometry
-- duplicate or out-of-order timestamps
+- non-positive prices or invalid OHLC geometry
+- duplicate/out-of-order timestamps
 - future timestamps
-- stale live ticks
+- stale ticks or marketState=closed
 - candles whose symbol/timeframe does not match the current selection
 
-The current implementation should continue to mark provider status honestly: LIVE INDICATIVE, SNAPSHOT, STALE, UNAVAILABLE or ERROR. Never use REST history to simulate a live stream.
-
-## Optional sources under evaluation
-
-### Dukascopy historical data
-
-- Project: https://github.com/Leo4815162342/dukascopy-node
-- Open-source Node.js downloader for historical ticks and OHLC candles.
-- Intended use: backtesting, historical validation and offline research.
-- Not an approved real-time streaming source for live entry timing.
-- Check current license and original data terms before redistributing stored data.
-
-### SiftingIO
-
-- Website: https://sifting.io/free-market-data-api
-- Advertises a free Forex tier with REST and WebSocket, one WebSocket connection, five symbol subscriptions and 10,000 REST calls/month.
-- Requires account/key.
-- Optional secondary live-source candidate only after coverage, actual quote freshness, current free limits and redistribution terms are verified.
-
-### Twelve Data
-
-- Website: https://twelvedata.com/forex
-- Advertises free Forex rates and historical data with published daily request limits.
-- Candidate for historical/reference validation; do not assume free-tier streaming or public redistribution is included.
-- Check current endpoint access and terms before integration.
-
-## Open-source research policy
-
-GitHub can provide indicator implementations, chart components, backtesting engines, data normalization and test fixtures. For every project:
-1. Check license and attribution requirements.
-2. Check maintenance, releases and issue activity.
-3. Review dependencies and security.
-4. Verify data source and rate limits.
-5. Add tests before integrating.
-6. Keep source attribution and license notices.
-7. Do not copy a complete app blindly.
+Do not treat a successful SignalR connection as proof of live prices. Only a fresh, valid tick should activate LIVE status. REST history is a snapshot and must never be used to simulate a live stream. On disconnect, stale data must force WAIT.
 
 ## Signal quality safeguards
 
 BUY/SELL can be displayed only when:
-- a live provider tick was received recently
+- a fresh live provider tick has been received
 - candle history is valid and has enough completed candles
 - candle timestamps and boundaries are consistent
-- 1m/5m/15m/1h/4h/1d analysis is available and aligned
-- the model score passes the user-selected threshold
-- the pre-entry timing phase is valid
+- supported multi-timeframe analysis is available and aligned
+- the model score passes the configured threshold
+- pre-entry timing is valid
 
-Otherwise show WAIT. Scores are technical confluence scores, not calibrated win probabilities. Historical backtests must use chronological train/holdout separation and must not be presented as guaranteed future performance.
+Otherwise show WAIT. Scores are technical confluence scores, not calibrated win probabilities. Backtests must use chronological train/holdout separation and must not be presented as guaranteed future performance.
 
 ## Release acceptance
 
-Before calling the app live or complete:
-- Confirm the active Forex catalogue contains only real provider-returned six-letter currency pairs.
-- Confirm a selected pair receives fresh tick events.
-- Compare REST OHLC candles with the chart's candle boundaries.
+- Confirm the live catalogue contains only actual provider-returned six-letter Forex pairs.
+- Confirm selected pairs receive fresh tick events and correct mid/bid/ask values.
+- Compare REST OHLC with live chart candle boundaries.
 - Verify tick-to-candle updates, reconnects, stale detection and symbol switching.
+- Ensure only provider-supported timeframes are selectable.
 - Verify no crypto or unrelated market request is made by the frontend or scanner.
-- Verify BUY/SELL/WAIT displays consistently across Home, Signals, Scanner, MTF, History and Telegram alerts.
-- Run all automated tests and the production build.
-- Open the deployed Telegram Mini App and repeat the checks on the deployed version.
+- Verify BUY/SELL/WAIT consistently across Home, Signals, Scanner, MTF, History and Telegram alerts.
+- Run automated tests and production build.
+- Open the deployed Telegram Mini App and repeat checks on the deployed version.
+
+## Development
+
+- Repository: santhoshkumar68142-glitch/SUPER_ONE_X_MINI_APP
+- Work on development branch only.
+- Build: npm run build
+- Tests: npm test
+- Build verification: npm run verify:build
