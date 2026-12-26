@@ -31,7 +31,7 @@ if (!fs.existsSync(indexPath)) {
     }
     const bundle = jsFiles.map(file => fs.readFileSync(path.join(assets, file), "utf8")).join("\n");
     for (const marker of [
-      "SUPER_ONE_PROVIDERS",
+      "SUPER_ONE_FOREX_PROVIDER",
       "SUPER_ONE_CALIBRATION",
       "SUPER_ONE_STRATEGY_LAB",
       "SUPER_ONE_ALERTS"
