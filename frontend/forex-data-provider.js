@@ -10,7 +10,7 @@
   const FALLBACK_CANDIDATES = "EURUSD GBPUSD USDJPY AUDUSD USDCAD USDCHF NZDUSD EURGBP EURJPY GBPJPY AUDJPY EURAUD EURCHF EURCAD GBPCHF GBPAUD GBPCAD AUDCAD AUDNZD CADJPY CHFJPY NZDJPY".split(" ");
 
   function symbolOf(item) {
-    if (typeof item === "string") return item.toUpperCase();
+    if (typeof item === "string") return item.toUpperCase().replace(/[^A-Z]/g, "");
     return String(item?.symbol || item?.ticker || item?.code || item?.name || item?.id || "").toUpperCase().replace(/[^A-Z]/g, "");
   }
   function isForexSymbol(symbol) {
