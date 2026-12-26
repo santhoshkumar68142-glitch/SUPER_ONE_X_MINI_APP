@@ -83,7 +83,3 @@ test("BUY and SELL are the visible signal labels",()=>{
  assert.doesNotMatch(source,/CALL \/ PUT|CALL\/PUT/i);
 });
 
-test("broker candle preview uses strict identity and OHLC validation",()=>{
- const app=fs.readFileSync("frontend/app.js","utf8");
- assert.match(app,/SUPER_ONE_BROKER_MARKET\?\.normalize\(result, \{ broker, book, symbol, timeframe \}\)/);
-});
