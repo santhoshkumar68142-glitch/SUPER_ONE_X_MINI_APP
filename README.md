@@ -8,12 +8,12 @@ Mobile-first Telegram Mini App for binary-market research and signal intelligenc
 
 ## Implemented modules
 
-- Quotex DEMO and Pocket Option DEMO provider selection, with broker-native catalogues and read-only candle preview. Coinbase is not labelled LIVE by this app.
+- Quotex DEMO and Pocket Option DEMO provider selection, Forex-only broker catalogues, and read-only candle preview.
 - Live candle chart, OHLC display and candle countdown.
 - Broker CALL/PUT generation is deliberately hard-gated to WAIT. Existing candle-analysis modules are research-only and are not connected to Quotex/Pocket Option signals.
 - Pre-advance and indicator models are available as research diagnostics only; they do not authorize binary broker entries.
-- Strict signal quality gates: fresh Binance LIVE stream, minimum completed history, review timing window and configurable minimum model score.
-- Optional multi-pair and multi-timeframe research scanners use Binance Spot reference candles only; they are not broker catalogues, OTC data or binary entry confirmation.
+- Strict signal quality gates: fresh verified Forex DEMO stream, sufficient completed candle history, pre-candle review timing and configurable minimum model score.
+- Forex pair scanner and multi-timeframe analysis remain WAIT until provider-native Forex candles and prices are verified.
 - Market Intelligence: EMA, RSI, MACD line, ATR, volatility, support/resistance and candle-pattern heuristics.
 - ICT/SMC candle-derived diagnostics: BOS/CHoCH candidates, liquidity-sweep candidates, FVG candidates and displacement zones.
 - Direction-aware pair suitability ranking and entry timing diagnostics. Advanced price-action evidence boosts aligned CALL/PUT research rows, penalizes opposing evidence, and leaves WAIT rows unranked.
@@ -32,7 +32,7 @@ Model scores are heuristic scores, not calibrated probabilities or guarantees. B
 
 ## Alerts
 
-Device alerts require user permission, enabled notification settings, a fresh Binance WebSocket stream and qualifying signal conditions. The Alerts Centre stores local event history. Notifications operate while the Mini App is active; background delivery is not guaranteed. Telegram Worker delivery validates Telegram Mini App initData with the bot token, restricts Telegram user IDs and allowed origins, and requires server-side secrets. It is not considered deployed until the Worker is deployed and its HTTPS URL is configured in the frontend.
+Device alerts require user permission, enabled notification settings, a fresh verified Forex DEMO stream and qualifying signal conditions. The Alerts Centre stores local event history. Notifications operate while the Mini App is active; background delivery is not guaranteed. Telegram Worker delivery validates Telegram Mini App initData with the bot token, restricts Telegram user IDs and allowed origins, and requires server-side secrets. It is not considered deployed until the Worker is deployed and its HTTPS URL is configured in the frontend.
 
 ## Development
 
@@ -47,7 +47,7 @@ Device alerts require user permission, enabled notification settings, a fresh Bi
 Experimental research only. Signals can be wrong. No guaranteed accuracy, profitability or trading outcome.
 
 
-The selected-pair MTF panel can calculate a Binance Spot research consensus when that source is available. It is not used to verify Quotex/Pocket Option prices. In broker DEMO mode, primary CALL/PUT output remains WAIT regardless of any public-spot consensus until broker feed verification is independently completed and a separate broker-native signal gate is implemented.
+The selected-pair MTF panel is Forex-only and must not use public crypto exchange data or substitute prices for broker quotes. In broker DEMO mode, primary CALL/PUT output remains WAIT regardless of any public-spot consensus until broker feed verification is independently completed and a separate broker-native signal gate is implemented.
 
 
 ## Timing and signal-quality hardening
@@ -84,7 +84,7 @@ Set the deployed HTTPS Worker base URL in the `super-one-worker-url` meta tag in
 - Walk-forward calibration separates chronological training and holdout outcomes. It reports empirical score-bucket hit rates only when the held-out sample is large enough, with 95% Wilson intervals. Scores are not forward probabilities.
 - Expiry optimization selects a strategy/expiry combination using earlier candles and checks the selected combination on a later holdout. It only evaluates expiries compatible with the selected chart timeframe.
 - Intrabar entry-delay optimization is not claimed because the current public candle feeds do not provide the required broker tick-level data. Backtests use the next candle open and exact expiry candle close.
-- These tests currently use Binance Spot reference candles, not Quotex or Pocket Option quotes.
+- Historical unit fixtures are not proof of live Quotex or Pocket Option Forex prices.
 
 ## Broker feed research status
 
@@ -118,7 +118,7 @@ Never paste the bot token into the frontend, a public repository file, or this c
 
 ## Open-source broker feed integration
 
-The selected implementation route is documented in [BROKER_FEED_ADAPTER_PLAN.md](BROKER_FEED_ADAPTER_PLAN.md). The FastAPI gateway now has lazy read-only adapters for PyQuotex and Pocket Trader, provider-backed catalogue requests, candle normalization/validation, immutable upstream commit pins and mocked tests. Quotex catalogue/candle access uses the provider's own instrument records. Pocket Option uses its authenticated asset catalogue and tick-to-candle collector; the upstream package does not document a stable historical-candle request contract. OTC classification requires both the returned instrument identity and corroborating provider metadata. Both clients remain unofficial and require server-side credentials. **Both feeds remain NOT VERIFIED** until authenticated data is compared with the matching broker demo terminal. Binance/Coinbase remain reference-only sources. No broker order execution is in scope.
+The selected implementation route is documented in [BROKER_FEED_ADAPTER_PLAN.md](BROKER_FEED_ADAPTER_PLAN.md). The FastAPI gateway now has lazy read-only adapters for PyQuotex and Pocket Trader, provider-backed catalogue requests, candle normalization/validation, immutable upstream commit pins and mocked tests. Quotex catalogue/candle access uses the provider's own instrument records. Pocket Option uses its authenticated asset catalogue and tick-to-candle collector; the upstream package does not document a stable historical-candle request contract. OTC classification requires both the returned instrument identity and corroborating provider metadata. Both clients remain unofficial and require server-side credentials. **Both feeds remain NOT VERIFIED** until authenticated data is compared with the matching broker demo terminal. Public crypto exchange sources are disabled in the active Forex-only app. No broker order execution is in scope.
 
 Optional broker dependencies are pinned separately under `backend/broker_feed/providers/`. Do not install both SDKs into one runtime until their Python dependency compatibility is verified; the gateway's base CI does not install broker SDKs or require private broker credentials. Set `QX_EMAIL` and `QX_PASSWORD` for Quotex, or `PO_SESSION`, `PO_UID`, `PO_REGION` and `PO_IS_DEMO` for Pocket Option, only in the broker gateway's server environment. Also set `BROKER_FEED_API_KEY`. Never commit credentials or paste them into chat.
 
