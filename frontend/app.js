@@ -92,6 +92,13 @@ function isForexInstrument(item) {
 function setText(id, value) {
   const element = $(id);
   if (element) element.textContent = String(value);
+  const mirrors = { signalDirection:"homeSignalDirection", signalProbability:"homeSignalConfidence", entryWindow:"homeSignalEntryWindow", signalReason:"homeSignalReason", candleCountdown:"homeSignalCountdown" };
+  const mirror = mirrors[id] ? $(mirrors[id]) : null;
+  if (mirror) mirror.textContent = String(value);
+  if (id === "signalDirection") {
+    const card = $("homeSignalResult");
+    if (card) card.dataset.direction = String(value).toUpperCase();
+  }
 }
 
 function showNotice(message) {
@@ -328,7 +335,15 @@ async function loadMarketCatalogue() {
   if (!selector) return;
   const requestId = ++state.catalogueRequestNumber;
   const providerId = state.provider;
-  selector.innerHTML = '<option value="">Loading instruments...</option>';
+  selector.innerHTML = '<option value="">Loading Forex pairs...</option>';
+  if (!isBrokerProvider(providerId)) {
+    selector.innerHTML = '<option value="">Forex broker provider required</option>';
+    state.supportedSymbols = [];
+    setConnection(false, "FOREX FEED UNAVAILABLE");
+    setText("activePairs", "0");
+    showNotice("Only provider-returned Forex currency pairs are supported. Crypto, stocks and commodities are disabled.");
+    return;
+  }
   if (isBrokerProvider(providerId)) {
     await loadBrokerMarketCatalogue(requestId, providerId);
     return;
@@ -396,7 +411,7 @@ function handleMarketChange() {
   if (isBrokerProvider() && state.market !== "binary") {
     state.market = "binary";
     selector.value = "binary";
-    showNotice("Quotex and Pocket Option instruments are loaded through Binary Broker mode. Select a different market provider to use public crypto feeds.");
+    showNotice("Quotex and Pocket Option instruments are loaded through Binary Broker mode. SUPER ONE X supports Forex currency pairs only.");
     loadMarketCatalogue();
     return;
   }
@@ -1574,7 +1589,7 @@ function renderScannerResults(result) {
 async function runMarketScan() {
   if (state.provider !== "binance") {
     setText("scannerStatus", "SOURCE UNAVAILABLE");
-    setText("scannerMeta", isBrokerProvider() ? "Broker scanner is disabled until terminal price verification and broker-native ranking are implemented." : "The current scanner is Binance Spot-only. Coinbase catalogue and chart snapshots are available, but Coinbase pair scanning is not yet implemented.");
+    setText("scannerMeta", isBrokerProvider() ? "Broker scanner is disabled until terminal price verification and broker-native ranking are implemented." : "Forex-only scanner is waiting for a verified live broker feed. Crypto, stocks and commodities are disabled.");
     return;
   }
   const original = window.SUPER_ONE_SCANNER;
@@ -1612,7 +1627,7 @@ async function runSelectedPairMTF() {
   if (state.provider !== "binance" || state.market !== "crypto" || !state.symbol) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
-    setText("selectedMtfDetail", isBrokerProvider() ? "Broker MTF signal confirmation remains disabled until terminal price verification." : "Selected-pair MTF confirmation requires Binance Spot data.");
+    setText("selectedMtfDetail", isBrokerProvider() ? "Broker MTF signal confirmation remains disabled until terminal price verification." : "Forex multi-timeframe confirmation remains WAIT until broker candles and live prices are verified against the DEMO terminal.");
     updateSignalAnalysis();
     return;
   }
@@ -1709,7 +1724,7 @@ async function runMultiTimeframeScan() {
   const button = $("mtfScanButton");
   if (state.provider !== "binance") {
     setText("mtfStatus", "SOURCE UNAVAILABLE");
-    setText("mtfMeta", "Multi-timeframe scanner currently uses Binance Spot REST candles only.");
+    setText("mtfMeta", "Forex multi-timeframe scanner is waiting for verified broker candles. No crypto data is used.");
     return;
   }
   if (state.mtfBusy || !state.supportedSymbols.length || !window.SUPER_ONE_SCANNER) return;
@@ -2418,7 +2433,7 @@ async function startApplication() {
   startStaleCheck();
 
   setText("alertStatus", "BOT NOT CONNECTED");
-  showNotice("Connecting to verified public market data...");
+  showNotice("Connecting to the selected DEMO broker Forex catalogue...");
 
   await loadMarketCatalogue();
   await runMarketScan();
