@@ -117,15 +117,16 @@
       recentKeys.delete(recentKeys.values().next().value);
     }
 
+    const visibleDirection = direction === "CALL" ? "BUY" : "SELL";
     const body = symbol + " · " + timeframe + " · " +
       phase.replace("_", " ") + " · score " + numericScore +
-      "/100. Confirm broker price independently.";
+      "/100. Indicative Forex data; broker prices may differ.";
     record({
       symbol, timeframe, direction, phase, score: numericScore,
       feedStatus, feedAgeMs, candleCount, mtfConfirmed, candleTime
     });
-    notify("SUPER ONE X · " + direction, body);
-    deliverTelegram({ direction, symbol, timeframe, expirySeconds, score: numericScore });
+    notify("SUPER ONE X · " + visibleDirection, body);
+    deliverTelegram({ direction: visibleDirection, symbol, timeframe, expirySeconds, score: numericScore });
     return true;
   }
 
