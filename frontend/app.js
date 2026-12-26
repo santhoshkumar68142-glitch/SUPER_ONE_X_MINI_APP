@@ -3,9 +3,9 @@
 
 /*
  * SUPER ONE X
- * Binary market research signals.
- * Broker DEMO data only; no signal feed is verified until terminal comparison.
- * No broker execution. No guaranteed accuracy or profit.
+ * Independent Forex market-data research signals.
+ * Indicative third-party quotes only; not broker-native prices.
+ * No trade execution. No guaranteed accuracy or profit.
  */
 
 const CONFIG = {
@@ -1471,7 +1471,7 @@ async function runHistoricalBacktest() {
   if (state.backtestBusy) return;
   if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
     setText("backtestStatus", "SOURCE UNAVAILABLE");
-    setText("backtestNote", "Forex backtesting is unavailable until verified broker DEMO historical candles are connected.");
+    setText("backtestNote", "Forex backtesting is unavailable until valid indicative Forex historical candles are connected.");
     return;
   }
   if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_SCANNER) {
@@ -1510,7 +1510,7 @@ async function runExpiryOptimization() {
   const button = $("runExpiryOptimizationButton");
   if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
     setText("expiryOptimizationStatus", "SOURCE UNAVAILABLE");
-    setText("expiryOptimizationSummary", "Expiry research requires verified Forex DEMO historical candles.");
+    setText("expiryOptimizationSummary", "Expiry research requires sufficient indicative Forex historical candles.");
     return;
   }
   if (!window.SUPER_ONE_STRATEGY_LAB?.optimizeExpiries) {
@@ -1591,7 +1591,7 @@ async function runWalkForwardCalibration() {
   const status = $("calibrationStatus");
   if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
     setText("calibrationStatus", "SOURCE UNAVAILABLE");
-    setText("calibrationSummary", "Calibration requires verified Forex DEMO historical candles.");
+    setText("calibrationSummary", "Calibration requires sufficient indicative Forex historical candles.");
     return;
   }
   if (!window.SUPER_ONE_BACKTEST || !window.SUPER_ONE_CALIBRATION) {
@@ -1666,7 +1666,7 @@ async function runStrategyComparison(){
  if(button){button.disabled=true;button.textContent="COMPARING...";}
  setText("strategyStatus","RUNNING");
  setText("strategyInstrument",state.symbol+" · "+state.interval.toUpperCase()+" · "+(Number($("strategyExpiry")?.value||60)/60)+" MIN EXPIRY");
- setText("strategySource","Forex DEMO historical candles · NOT VERIFIED");
+ setText("strategySource","BiQuote indicative Forex candles · NOT VERIFIED");
  try{
   const expirySelect=$("strategyExpiry");
   const expirySeconds=Number(expirySelect?.value||60);
@@ -1900,7 +1900,7 @@ function setupEventListeners() {
   });
   window.addEventListener("online", () => {
     if (state.provider !== "biquote") return;
-    showNotice("Network restored. Reconnecting to the selected DEMO broker feed...");
+    showNotice("Network restored. Reconnecting to the selected Forex market-data stream...");
     if (!state.supportedSymbols.length) loadMarketCatalogue();
     else changeInstrument(state.symbol);
   });
