@@ -891,7 +891,7 @@ function updateSignalAnalysis() {
   const analysis = { ...rawAnalysis, direction: quality.direction, score: quality.score };
   const preAdvance = window.SUPER_ONE_PRE_ADVANCE?.evaluate({ candles: state.candles });
   if (preAdvance) {
-    setText("preAdvanceDirection", preAdvance.direction);
+    setText("preAdvanceDirection", preAdvance.direction === "CALL" ? "BUY" : preAdvance.direction === "PUT" ? "SELL" : "WAIT");
     setText("preAdvanceScore", preAdvance.ready ? preAdvance.score + "/100" : "--");
     setText("preAdvanceRsi", preAdvance.ready ? preAdvance.rsi : "--");
     setText("preAdvanceReason", preAdvance.reason);
@@ -1407,7 +1407,7 @@ async function runSelectedPairMTF() {
     setText("selectedMtfDirection", result.direction === "CALL" ? "BUY" : result.direction === "PUT" ? "SELL" : "WAIT");
     setText("selectedMtfAgreement", result.agreement + "% · " + result.alignedTimeframes.length + "/" + result.availableTimeframes);
     setText("selectedMtfStatus", result.direction === "WAIT" ? "NO CONSENSUS" : "CONFIRMED " + (result.direction === "CALL" ? "BUY" : "SELL"));
-    setText("selectedMtfDetail", result.timeframes.map(x => x.timeframe.toUpperCase()+": "+x.direction).join(" · ") + ". Independent indicative Forex feed consensus; not a broker-specific quote.");
+    setText("selectedMtfDetail", result.timeframes.map(x => x.timeframe.toUpperCase()+": "+(x.direction==="CALL"?"BUY":x.direction==="PUT"?"SELL":x.direction)).join(" · ") + ". Independent indicative Forex feed consensus; not a broker-specific quote.");
   } catch (error) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "MTF ERROR");
@@ -1466,7 +1466,7 @@ function renderMultiTimeframeResults(result) {
     details.className = "helper-text";
     details.style.margin = "0 5px 8px";
     details.textContent = item.timeframes
-      .map(timeframe => timeframe.timeframe.toUpperCase() + ": " + timeframe.direction)
+      .map(timeframe => timeframe.timeframe.toUpperCase() + ": " + (timeframe.direction==="CALL"?"BUY":timeframe.direction==="PUT"?"SELL":timeframe.direction))
       .join(" · ");
     container.appendChild(details);
   });
@@ -1798,7 +1798,7 @@ async function runStrategyComparison(){
      item.results.forEach(trade=>{
       const line=document.createElement("div");line.className="strategy-trade-row";
       const when=document.createElement("span");when.textContent=new Date(trade.entryTime * 1000).toLocaleString();
-      const side=document.createElement("span");side.textContent=trade.direction+" · "+(trade.expirySeconds/60)+"m";
+      const side=document.createElement("span");side.textContent=(trade.direction==="CALL"?"BUY":trade.direction==="PUT"?"SELL":trade.direction)+" · "+(trade.expirySeconds/60)+"m";
       const outcome=document.createElement("b");outcome.textContent=trade.result;
       outcome.className="trade-"+trade.result.toLowerCase();
       const prices=document.createElement("small");prices.textContent="Entry "+trade.entryPrice+" → Exit "+trade.exitPrice;
