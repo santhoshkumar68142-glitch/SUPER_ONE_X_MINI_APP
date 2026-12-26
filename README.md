@@ -21,7 +21,7 @@ Primary candidate integrated in the frontend: **BiQuote public Forex API and Sig
 - Historical OHLC: `/api/{symbol}/ohlc?interval=1m&limit=200`.
 - Live ticks: SignalR hub at `/hubs/tick`, event `ReceiveTick`, subscription method `Subscribe`.
 - No API key or signup is required according to the provider's current documentation.
-- The feed is third-party, indicative MT5-derived market data. It is not Quotex/Pocket Option terminal data, not an official exchange benchmark, and can be delayed, interrupted, incomplete or different from a broker's quote.
+- The feed is third-party, indicative aggregated third-party market data. It is not Quotex/Pocket Option terminal data, not an official exchange benchmark, and can be delayed, interrupted, incomplete or different from a broker's quote.
 - The provider's terms permit use and display inside an app but prohibit reselling or redistributing the raw feed through a separate public API. A visible source credit is appreciated.
 - The free service has no uptime SLA. Feed health, timestamps, candle structure and reconnect status must be checked continuously.
 
