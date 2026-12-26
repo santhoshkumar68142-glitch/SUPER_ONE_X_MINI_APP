@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#070a12">
 <meta name="super-one-worker-url" content="">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<title>SUPER ONE X | Binary Intelligence</title>
+<title>SUPER ONE X | Forex Binary Intelligence</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
 <style>
@@ -52,7 +52,7 @@
 <!-- HOME PAGE -->
 <section class="page active" id="page-home">
  <div class="welcome-section page-heading">
-  <div><p class="eyebrow">BINARY MARKET TERMINAL</p><h2>Trading Dashboard</h2><p class="muted">Live market overview</p></div>
+  <div><p class="eyebrow">FOREX BINARY TERMINAL</p><h2>Live Forex Dashboard</h2><p class="muted">Forex pairs only · DEMO feed status shown honestly</p></div>
   <div class="market-clock"><strong id="marketClock">--:--:--</strong><small>LOCAL TIME</small></div>
  </div>
 
@@ -64,15 +64,42 @@
 
  <section class="panel market-selector">
   <div class="section-heading"><div><p class="eyebrow">CONFIGURATION</p><h3>MARKET SELECTION</h3></div><span class="section-indicator">MARKET</span></div>
-  <label for="providerSelect">Binary DEMO broker provider</label>
+  <label for="providerSelect">Forex DEMO broker provider</label>
   <select id="providerSelect"><option value="quotex" selected>Quotex DEMO</option><option value="pocket_option">Pocket Option DEMO</option></select>
   <label for="marketType">Market mode</label>
   <select id="marketType">
    <option value="binary" selected>Binary Broker Instruments</option>
   </select>
-  <label for="assetSelect">Trading instrument</label>
+  <label for="assetSelect">Forex currency pair</label>
   <select id="assetSelect"><option value="">Waiting for provider catalogue...</option></select>
   <p class="helper-text" id="assetInfo">Only verified provider instruments will be displayed.</p>
+ </section>
+ <section class="panel">
+  <div class="section-heading"><div><p class="eyebrow">MARKET MONITOR</p><h3>LIVE CANDLE CHART</h3><p class="muted" id="chartAsset">Select an instrument</p></div><div class="chart-price"><strong id="currentPrice">--</strong><span id="priceChange">Awaiting data</span></div></div>
+  <div class="timeframe-list" id="timeframeList">
+   <button type="button" class="timeframe active" data-timeframe="1m">1M</button>
+   <button type="button" class="timeframe" data-timeframe="5m">5M</button>
+   <button type="button" class="timeframe" data-timeframe="15m">15M</button>
+   <button type="button" class="timeframe" data-timeframe="30m">30M</button>
+   <button type="button" class="timeframe" data-timeframe="1h">1H</button>
+   <button type="button" class="timeframe" data-timeframe="4h">4H</button>
+   <button type="button" class="timeframe" data-timeframe="1d">1D</button>
+  </div>
+  <div class="chart-container" id="chart"><div class="chart-placeholder" id="chartPlaceholder"><span class="placeholder-icon">◈</span><strong>AWAITING LIVE MARKET DATA</strong><p>Connect a supported data provider.</p></div></div>
+  <div class="candle-details">
+   <div><span>OPEN</span><strong id="candleOpen">--</strong></div><div><span>HIGH</span><strong id="candleHigh">--</strong></div><div><span>LOW</span><strong id="candleLow">--</strong></div><div><span>CLOSE</span><strong id="candleClose">--</strong></div>
+  </div>
+  <div class="countdown-row"><span>LIVE CANDLE COUNTDOWN</span><strong id="candleCountdown">--:--</strong></div>
+ </section>
+ <section class="panel home-live-signal" id="homeSignalResult" data-direction="WAIT">
+  <div class="section-heading"><div><p class="eyebrow">LIVE SIGNALS</p><h3>PRE-ADVANCED NEXT CANDLE</h3></div><span class="section-indicator">FOREX ONLY</span></div>
+  <div class="signal-result wait"><div class="signal-symbol">↕</div><div><strong id="homeSignalDirection">WAIT</strong><p>Selected Forex pair · next candle direction</p></div></div>
+  <div class="signal-metrics">
+   <div><span>MODEL CONFIDENCE</span><strong id="homeSignalConfidence">--/100</strong></div>
+   <div><span>ENTRY WINDOW</span><strong id="homeSignalEntryWindow">WAIT</strong></div>
+   <div><span>CANDLE COUNTDOWN</span><strong id="homeSignalCountdown">--:--</strong></div>
+  </div>
+  <p class="signal-note" id="homeSignalReason">Waiting for verified live Forex ticks and broker candle data. No entry recommendation until the feed is verified.</p>
  </section>
  <section class="panel" id="brokerFeedPanel">
   <div class="section-heading"><div><p class="eyebrow">BROKER-NATIVE DATA</p><h3>QUOTEX / POCKET OPTION DEMO CATALOGUE</h3></div><strong id="brokerFeedStatus">NOT VERIFIED</strong></div>
@@ -104,23 +131,7 @@
   <p class="helper-text">A healthy structure check does not verify broker prices. DEMO terminal comparison is still required.</p>
  </section>
 
- <section class="panel">
-  <div class="section-heading"><div><p class="eyebrow">MARKET MONITOR</p><h3>LIVE CANDLE CHART</h3><p class="muted" id="chartAsset">Select an instrument</p></div><div class="chart-price"><strong id="currentPrice">--</strong><span id="priceChange">Awaiting data</span></div></div>
-  <div class="timeframe-list" id="timeframeList">
-   <button type="button" class="timeframe active" data-timeframe="1m">1M</button>
-   <button type="button" class="timeframe" data-timeframe="5m">5M</button>
-   <button type="button" class="timeframe" data-timeframe="15m">15M</button>
-   <button type="button" class="timeframe" data-timeframe="30m">30M</button>
-   <button type="button" class="timeframe" data-timeframe="1h">1H</button>
-   <button type="button" class="timeframe" data-timeframe="4h">4H</button>
-   <button type="button" class="timeframe" data-timeframe="1d">1D</button>
-  </div>
-  <div class="chart-container" id="chart"><div class="chart-placeholder" id="chartPlaceholder"><span class="placeholder-icon">◈</span><strong>AWAITING LIVE MARKET DATA</strong><p>Connect a supported data provider.</p></div></div>
-  <div class="candle-details">
-   <div><span>OPEN</span><strong id="candleOpen">--</strong></div><div><span>HIGH</span><strong id="candleHigh">--</strong></div><div><span>LOW</span><strong id="candleLow">--</strong></div><div><span>CLOSE</span><strong id="candleClose">--</strong></div>
-  </div>
-  <div class="countdown-row"><span>LIVE CANDLE COUNTDOWN</span><strong id="candleCountdown">--:--</strong></div>
- </section>
+
 </section>
 
 <!-- SIGNALS PAGE -->
@@ -184,15 +195,15 @@
    <select id="scannerTimeframe"><option value="1m">1 minute</option><option value="3m">3 minutes</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1d">1 day</option></select>
   </div>
   <button type="button" class="primary-button" id="scanNowButton">SCAN TOP SUPPORTED PAIRS</button>
-  <p class="helper-text" id="scannerMeta">Scanner uses Binance Spot USDT market data. It does not confirm Quotex/Pocket Option prices or OTC availability.</p>
+  <p class="helper-text" id="scannerMeta">Forex-only scanner. Pair ranking activates only after the selected DEMO broker feed is verified.</p>
   <div class="scanner-header"><span>INSTRUMENT</span><span>BIAS</span><span>RANK SCORE</span></div>
   <div id="scannerList"><p class="empty-state">Scanner will load after verified instruments are available.</p></div>
-  <p class="helper-text">CALL/PUT are directional research labels based on completed Binance Spot candles, not binary broker entry instructions or calibrated probabilities.</p>
+  <p class="helper-text">Forex CALL/PUT research remains WAIT until broker-native live candles and terminal prices are verified.</p>
  </section>
  <section class="panel mtf-panel">
   <div class="section-heading"><div><p class="eyebrow">TREND CONFIRMATION</p><h3>MULTI-TIMEFRAME ANALYSIS</h3></div><span id="mtfStatus">STANDBY</span></div>
   <button type="button" class="primary-button" id="mtfScanButton">RUN MULTI-TIMEFRAME ANALYSIS</button>
-  <p class="helper-text" id="mtfMeta">Checks 1m, 5m, 15m, 1h, 4h and 1d completed Binance Spot candles. A direction requires at least four aligned timeframes.</p>
+  <p class="helper-text" id="mtfMeta">Checks supported Forex timeframes only after verified broker candles are available.</p>
   <div class="scanner-header"><span>INSTRUMENT</span><span>CONSENSUS</span><span>AGREEMENT</span></div>
   <div id="mtfList"><p class="empty-state">Run the multi-timeframe scan to compare trend alignment.</p></div>
  </section>
@@ -222,7 +233,7 @@
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">HISTORICAL COMPARISON</p><h3>STRATEGY BENCHMARK</h3></div><span id="strategyStatus">READY</span></div>
   <div class="settings-row"><span>INSTRUMENT</span><strong id="strategyInstrument">Waiting for selection</strong></div>
-  <div class="settings-row"><span>DATA SOURCE</span><strong id="strategySource">Binance Spot historical candles</strong></div>
+  <div class="settings-row"><span>DATA SOURCE</span><strong id="strategySource">Verified Forex DEMO candles only</strong></div>
   <div class="settings-row"><label for="strategyExpiry">Binary expiry</label><select id="strategyExpiry"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
   <p class="helper-text">Chart timeframe follows the Home chart selection. The selected expiry must be evenly divisible by that timeframe.</p>
   <button type="button" class="primary-button" id="runStrategyButton">COMPARE STRATEGIES</button>
@@ -259,7 +270,7 @@
  <div class="settings-row"><span>CANDLE PATTERNS</span><strong id="intelPatterns">WAITING</strong></div><p class="helper-text" id="intelNote">Waiting for completed candle history.</p></section>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">ADVANCED PRICE ACTION</p><h3>PATTERN & BREAKOUT INTELLIGENCE</h3></div><span class="section-indicator">HEURISTIC</span></div><div class="intel-levels"><div><span>SUPPORT ZONE</span><strong id="advancedSupport">WAITING</strong></div><div><span>RESISTANCE ZONE</span><strong id="advancedResistance">WAITING</strong></div></div><div class="settings-row"><span>BREAKOUT / FAKEOUT</span><strong id="advancedBreakout">WAITING</strong></div><div class="settings-row"><span>VOLUME VS 20-CANDLE AVG</span><strong id="advancedVolume">WAITING</strong></div><div class="settings-row"><span>PRICE-ACTION SCORE</span><strong id="advancedScore">--/100</strong></div><div class="settings-row"><span>DETECTED CANDLE PATTERNS</span><strong id="advancedPatterns">WAITING</strong></div><p class="helper-text" id="advancedNote">Breakout labels are candidates, not guaranteed continuation or trading instructions.</p></section>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT ACTIVITY</p><h3>RECENT SIGNAL ALERTS</h3></div><span class="muted">LOCAL DEVICE</span></div><div id="intelAlerts"><p class="empty-state">No signal alerts recorded.</p></div></section>
- <section class="panel"><div class="section-heading"><div><p class="eyebrow">DATA TRANSPARENCY</p><h3>SUPPORTED FEED SCOPE</h3></div></div><p class="helper-text">Binance Spot and Coinbase Exchange public crypto data are integrated. These are not Quotex/Pocket Option broker quotes. OTC, forex, stocks, commodities and indices remain unavailable until exact instruments and feeds are verified.</p></section>
+ <section class="panel"><div class="section-heading"><div><p class="eyebrow">DATA TRANSPARENCY</p><h3>SUPPORTED FEED SCOPE</h3></div></div><p class="helper-text">Only Forex currency pairs from the selected DEMO broker are in scope. Crypto, Binance, stocks, commodities and indices are excluded from the app.</p></section>
 </section>
 <!-- ALERTS CENTRE PAGE -->
 <section class="page" id="page-alerts">
@@ -267,9 +278,9 @@
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">LIVE EVENT LOG</p><h3>RECENT ALERTS</h3></div><span id="alertsCentreStatus">LOCAL HISTORY</span></div>
  <div class="settings-row"><strong>TELEGRAM BOT DELIVERY</strong><span id="telegramDeliveryStatus">NOT CONFIGURED</span><p class="helper-text" id="telegramDeliveryNote">Telegram Worker endpoint is not configured.</p></div>
  <div id="alertsCentreList"><p class="empty-state">No qualifying alerts recorded yet.</p></div>
- <p class="helper-text">Alerts are generated only while the Mini App is active, with browser notification permission enabled and a fresh verified Binance Spot stream. Background delivery and broker-price confirmation are not guaranteed.</p></section>
+ <p class="helper-text">Alerts require the Mini App to be active and a fresh, verified Forex DEMO feed. Unverified or stale data must never trigger a live signal.</p></section>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT RULES</p><h3>QUALITY REQUIREMENTS</h3></div></div>
- <div class="settings-row"><strong>Feed status</strong><span>Fresh Binance LIVE stream only</span></div>
+ <div class="settings-row"><strong>Feed status</strong><span>Fresh verified Forex DEMO stream only</span></div>
  <div class="settings-row"><strong>Direction</strong><span>CALL / PUT only; otherwise WAIT</span></div>
  <div class="settings-row"><strong>Timing</strong><span>35-second checkpoint and candle opening window</span></div>
  <div class="settings-row"><strong>Score filter</strong><span>Uses the configured minimum model score</span></div>
@@ -354,11 +365,11 @@
   <div class="settings-row"><strong>Quotex regular / OTC</strong><span>GATEWAY INTEGRATION ADDED · NOT VERIFIED</span></div>
   <div class="settings-row"><strong>Pocket Option regular / OTC</strong><span>GATEWAY INTEGRATION ADDED · NOT VERIFIED</span></div>
   <div class="settings-row"><strong>Broker-specific live entries</strong><span>BLOCKED</span></div>
-  <p class="helper-text">Binance and Coinbase are reference market-data sources only. Their prices must never be presented as Quotex or Pocket Option quotes. Use the broker catalogue and candle preview on the Home page. Returned instruments and candles remain NOT VERIFIED until matched against the corresponding broker terminal; they are not used by the signal engine.</p>
+  <p class="helper-text">Only provider-returned Forex pairs are allowed. Broker catalogue and candles remain NOT VERIFIED until live prices and candle timing are matched against the corresponding DEMO terminal.</p>
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">DATA PROVIDERS</p><h3>CONNECTION STATUS</h3></div></div>
-  <p class="helper-text">Initial verified source: Binance public Spot market data for supported crypto pairs. Forex, stocks and OTC are unavailable until verified feeds are connected.</p>
+  <p class="helper-text">Forex-only scope: Quotex DEMO and Pocket Option DEMO provider-returned currency pairs. No other market category is enabled.</p>
  </section>
 </section>
 </main>
