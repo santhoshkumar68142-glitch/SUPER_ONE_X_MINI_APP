@@ -279,7 +279,7 @@ async function loadMarketCatalogue() {
     for(const p of valid){const option=document.createElement("option");option.value=p.id;option.textContent=p.id.slice(0,3)+"/"+p.id.slice(3);selector.appendChild(option);}
     const preferred=state.supportedSymbols.includes(state.symbol)?state.symbol:(state.supportedSymbols.includes("EURUSD")?"EURUSD":state.supportedSymbols[0]);
     state.symbol=preferred;selector.value=preferred;setText("activePairs",valid.length);
-    showNotice("Independent Forex feed · SiftingIO MT5 indicative quotes. These are not broker-specific prices. Signals require fresh ticks and completed-candle confirmation.");
+    showNotice("Independent Forex feed · SiftingIO aggregated indicative quotes. These are not broker-specific prices. Signals require fresh ticks and completed-candle confirmation.");
     await changeInstrument(preferred);
   }catch(error){if(requestId!==state.catalogueRequestNumber)return;selector.innerHTML='<option value="">Forex data unavailable</option>';state.supportedSymbols=[];setText("activePairs","0");setConnection(false,"FOREX DATA UNAVAILABLE");showNotice(error.message||"Forex catalogue unavailable. No synthetic pairs are shown.");showChartError("No live Forex market catalogue is available.");}
 }
@@ -698,7 +698,7 @@ function updateSignalAnalysis() {
     feedStatus,
     feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
     candleCount: state.candles.filter(c => c.closed).length,
-    minimumScore: window.SUPER_ONE_SETTINGS?.get().minimumScore || 60,
+    minimumScore: window.SUPER_ONE_SETTINGS?.get().minimumScore || 80,
     mtfConfirmed
   }) || { direction: "WAIT", score: 0, reason: "Signal quality engine unavailable." };
   const analysis = { ...rawAnalysis, direction: quality.direction, score: quality.score };
@@ -843,7 +843,7 @@ function recordSignal(analysis, candle) {
   const mtfConfirmed = Boolean(mtfFresh &&
     state.mtfSignalResult.direction === analysis.direction);
   const timeframeSeconds = getIntervalMilliseconds() / 1000;
-  const minimumScore = window.SUPER_ONE_SETTINGS?.get().minimumScore ?? 60;
+  const minimumScore = window.SUPER_ONE_SETTINGS?.get().minimumScore ?? 80;
   const eligibility = window.SUPER_ONE_PAPER_TRACKER.validateSignal({
     analysis,
     feedStatus: state.provider === "siftingio" && state.connected ? "LIVE" : "SNAPSHOT",
@@ -1200,7 +1200,7 @@ async function runSelectedPairMTF() {
   if (state.provider !== "siftingio" || state.market !== "forex" || !state.symbol) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
-    setText("selectedMtfDetail", "Waiting for aligned 1m, 5m, 15m, 1h, 4h and 1d Forex candle trends.");
+    setText("selectedMtfDetail", "Waiting for aligned 1m, 5m, 15m, 1h and 1d Forex candle trends.");
     updateSignalAnalysis();
     return;
   }
@@ -1210,7 +1210,7 @@ async function runSelectedPairMTF() {
   }
   state.mtfSignalBusy = true;
   state.mtfSignalLastAttempt = Date.now();
-  if (button) { button.disabled = true; button.textContent = "CHECKING 6 TIMEFRAMES..."; }
+  if (button) { button.disabled = true; button.textContent = "CHECKING 5 TIMEFRAMES..."; }
   setText("selectedMtfStatus", "CHECKING");
   setText("selectedMtfDetail", "Fetching completed candles for the selected instrument.");
   try {

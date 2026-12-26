@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 globalThis.window=globalThis;
 globalThis.localStorage={getItem:()=>null,setItem(){}};
+globalThis.dispatchEvent=()=>{};
 globalThis.CustomEvent=class{constructor(type,init){this.type=type;this.detail=init?.detail;}};
 await import("../frontend/settings-store.js");
 const settings=globalThis.SUPER_ONE_SETTINGS;
