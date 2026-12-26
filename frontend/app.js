@@ -1589,7 +1589,7 @@ function renderScannerResults(result) {
 async function runMarketScan() {
   if (state.provider !== "binance") {
     setText("scannerStatus", "SOURCE UNAVAILABLE");
-    setText("scannerMeta", isBrokerProvider() ? "Broker scanner is disabled until terminal price verification and broker-native ranking are implemented." : "Forex-only scanner is waiting for a verified live broker feed. Crypto, stocks and commodities are disabled.");
+    setText("scannerMeta", isBrokerProvider() ? "Forex pair scanner is waiting for verified broker live data. No non-Forex markets are scanned." : "Forex-only scanner is waiting for a verified live broker feed. Crypto, stocks and commodities are disabled.");
     return;
   }
   const original = window.SUPER_ONE_SCANNER;
