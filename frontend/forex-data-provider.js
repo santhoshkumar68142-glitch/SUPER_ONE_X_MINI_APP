@@ -26,7 +26,9 @@
     if (Array.isArray(payload)) return payload;
     if (Array.isArray(payload?.data)) return payload.data;
     if (Array.isArray(payload?.candles)) return payload.candles;
+    if (Array.isArray(payload?.bars)) return payload.bars;
     if (Array.isArray(payload?.results)) return payload.results;
+    if (Array.isArray(payload?.items)) return payload.items;
     if (Array.isArray(payload?.symbols)) return payload.symbols;
     if (Array.isArray(payload?.instruments)) return payload.instruments;
     if (Array.isArray(payload?.items)) return payload.items;
@@ -45,14 +47,15 @@
     const open=Number(row.open ?? row.o), high=Number(row.high ?? row.h), low=Number(row.low ?? row.l), close=Number(row.close ?? row.c);
     const volume=Number(row.volume ?? row.v ?? 0);
     if (![timestamp,open,high,low,close,volume].every(Number.isFinite) || timestamp<=0 || Math.min(open,high,low,close)<=0 || volume<0 || high<Math.max(open,close) || low>Math.min(open,close) || high<low) return null;
-    return {provider:"biquote",instrument,timeframe,timestamp:Math.floor(timestamp / 60000) * 60000, time:Math.floor(timestamp/1000),open,high,low,close,volume,receivedAt:Date.now()};
+    return {provider:"biquote",instrument,timeframe,timestamp:Math.floor(timestamp / 60000) * 60000, time:Math.floor(timestamp/1000),open,high,low,close,volume,tickVolume:Number(row.tickVolume ?? 0),isOpen:row.isOpen===true,closed:row.isOpen!==true,receivedAt:Date.now()};
   }
   async function getProducts() {
     let payload;
     try { payload = await request("/api/active"); }
-    catch { payload = await request("/api/symbols"); }
-    const rows=rowsOf(payload);
-    let symbols=[...new Set(rows.map(symbolOf).filter(isForexSymbol))];
+    catch { payload = null; }
+    let rows=rowsOf(payload);
+    let symbols=[...new Set(rows.filter(item=>typeof item==="string"||!item?.type||String(item.type).toLowerCase()==="forex").map(symbolOf).filter(isForexSymbol))];
+    if(!symbols.length){payload=await request("/api/symbols?type=Forex&quotedWithinDays=7");rows=rowsOf(payload);symbols=[...new Set(rows.filter(item=>typeof item==="string"||!item?.type||String(item.type).toLowerCase()==="forex").map(symbolOf).filter(isForexSymbol))];}
     if (!symbols.length) {
       const candidates=FALLBACK_CANDIDATES;
       const quotes=await Promise.all(candidates.map(async symbol=>{
@@ -85,7 +88,7 @@
     if(!Number.isFinite(mid)||mid<=0||!Number.isFinite(timestamp)) throw new Error("BiQuote tick payload is invalid.");
     return {provider:"biquote",instrument,bid:Number.isFinite(bid)?bid:null,ask:Number.isFinite(ask)?ask:null,price:mid,timestamp,receivedAt:Date.now()};
   }
-  function createTickerSocket(instrument,callbacks={}) {
+  function createTickerSocket(instrument,timeframe="1m",callbacks={}) {
     if(!isForexSymbol(instrument)) throw new Error("Only Forex currency pairs are allowed.");
     const signalR=window.signalR;
     if(!signalR?.HubConnectionBuilder) throw new Error("SignalR client library did not load.");
@@ -93,13 +96,19 @@
     let stopped=false;
     hub.on("ReceiveTick",tick=>{
       if(stopped||symbolOf(tick)!==instrument)return;
-      const normalized={provider:"biquote",instrument,bid:Number(tick.bid),ask:Number(tick.ask),price:Number(tick.mid ?? (Number(tick.bid)+Number(tick.ask))/2),timestamp:timestampOf(tick.timestamp ?? tick.time ?? tick.ts ?? Date.now()),receivedAt:Date.now()};
+      const normalized={provider:"biquote",instrument,bid:Number(tick.bid),ask:Number(tick.ask),price:Number(tick.mid ?? (Number(tick.bid)+Number(tick.ask))/2),timestamp:timestampOf(tick.timestamp ?? tick.time ?? tick.ts ?? Date.now()),marketState:String(tick.marketState||"open").toLowerCase(),stale:tick.stale===true,quoteAgeSeconds:Number(tick.quoteAgeSeconds??0),receivedAt:Date.now()};
+      if(normalized.stale||normalized.marketState==="closed"||normalized.quoteAgeSeconds>15){callbacks.onStatus?.("MARKET_CLOSED");return;}
       if(Number.isFinite(normalized.price)&&normalized.price>0&&Number.isFinite(normalized.timestamp))callbacks.onTick?.(normalized);
     });
+    hub.on("ReceiveCandle",bar=>{
+      if(stopped||symbolOf(bar)!==instrument||String(bar.interval||"")!==timeframe)return;
+      const normalized=normalizeCandle({ ...bar, openTime:bar.openTime, isOpen:false },instrument,timeframe);
+      if(normalized)callbacks.onCandle?.({...normalized,closed:true});
+    });
     hub.onreconnecting(()=>callbacks.onStatus?.("RECONNECTING"));
-    hub.onreconnected(async()=>{try{await hub.invoke("Subscribe",[instrument]);callbacks.onStatus?.("CONNECTED");}catch(e){callbacks.onError?.(e);}});
+    hub.onreconnected(async()=>{try{await hub.invoke("Subscribe",[instrument]);await hub.invoke("SubscribeCandles",[instrument],timeframe);callbacks.onStatus?.("CONNECTED");}catch(e){callbacks.onError?.(e);}});
     hub.onclose(error=>{if(!stopped){callbacks.onStatus?.("DISCONNECTED");if(error)callbacks.onError?.(error);}});
-    hub.start().then(()=>hub.invoke("Subscribe",[instrument])).then(()=>callbacks.onStatus?.("CONNECTED")).catch(error=>{callbacks.onStatus?.("ERROR");callbacks.onError?.(error);});
+    hub.start().then(async()=>{await hub.invoke("Subscribe",[instrument]);await hub.invoke("SubscribeCandles",[instrument],timeframe);callbacks.onStatus?.("CONNECTED");}).catch(error=>{callbacks.onStatus?.("ERROR");callbacks.onError?.(error);});
     return {close(){stopped=true;hub.stop().catch(()=>{});}};
   }
   window.SUPER_ONE_FOREX_PROVIDER=Object.freeze({id:"biquote",name:"BiQuote MT5 Forex feed",getProducts,getCandles,getTick,createTickerSocket,isForexSymbol});
