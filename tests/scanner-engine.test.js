@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 globalThis.window = globalThis;
+globalThis.SUPER_ONE_FOREX_PROVIDER = { isForexSymbol: s => /^[A-Z]{3}[A-Z]{3}$/.test(s) && !s.startsWith("BTC") };
 await import("../frontend/scanner-engine.js");
 
 const scanner = globalThis.SUPER_ONE_SCANNER;
