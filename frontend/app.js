@@ -42,7 +42,6 @@ const state = {
   market: "forex",
   provider: "biquote",
   snapshotTimer: null,
-  brokerPollTimer: null,
   symbol: CONFIG.DEFAULT_SYMBOL,
   interval: CONFIG.DEFAULT_INTERVAL,
   expirySeconds: 60,
@@ -266,68 +265,6 @@ function hideChartPlaceholder() {
   if (placeholder) placeholder.style.display = "none";
 }
 
-function isBrokerProvider() { return false; }
-
-function stopBrokerPolling() {
-  if (state.brokerPollTimer) clearInterval(state.brokerPollTimer);
-  state.brokerPollTimer = null;
-}
-
-function startBrokerPolling(symbol) {
-  stopBrokerPolling();
-  state.brokerPollTimer = setInterval(async () => {
-    if (!isBrokerProvider() || state.symbol !== symbol || state.loading) return;
-    await loadCandles();
-    setConnection(false, "BROKER DATA NOT VERIFIED");
-  }, 10000);
-}
-
-async function loadBrokerMarketCatalogue(requestId, broker) {
-  const selector = $("assetSelect");
-  const book = $("brokerBookSelect")?.value || "regular";
-  const client = window.SUPER_ONE_BROKER_FEED;
-  if (!client) { selector.innerHTML = '<option value="">Broker client unavailable</option>'; setConnection(false, "BROKER CLIENT UNAVAILABLE"); return; }
-  stopSocket(); stopBrokerPolling();
-  state.candles=[]; state.lastMessageTime=null; state.lastStreamMessageTime=null;
-  if(state.candleSeries)state.candleSeries.setData([]);
-  setConnection(false, "BROKER CATALOGUE CHECKING");
-  setText("signalDirection","WAIT"); setText("signalProbability","--/100");
-  setText("brokerFeedStatus", "CHECKING");
-  try {
-    const result = await client.catalogue(broker, book);
-    if (requestId !== state.catalogueRequestNumber || broker !== state.provider) return;
-    const instruments = Array.isArray(result.instruments) ? result.instruments.filter(item => item && item.active === true && item.book === book && typeof item.symbol === "string" && item.symbol.length > 0 && isForexInstrument(item)) : [];
-    state.supportedSymbols = instruments.map(item => item.symbol);
-    selector.replaceChildren();
-    const brokerSelect = $("brokerInstrumentSelect"); if (brokerSelect) brokerSelect.replaceChildren();
-    for (const item of instruments) {
-      const option = document.createElement("option"); option.value = item.symbol; option.textContent = item.symbol + " · " + (item.label || book.toUpperCase()); selector.appendChild(option);
-      if (brokerSelect) brokerSelect.appendChild(option.cloneNode(true));
-    }
-    setText("activePairs", instruments.length); setText("brokerInstrumentCount", instruments.length);
-    setText("brokerFeedStatus", "NOT VERIFIED"); setText("brokerFeedMessage", result.message || "Provider catalogue received. Terminal comparison is still required.");
-    const list = $("brokerInstrumentList");
-    if (list) {
-      list.replaceChildren();
-      for (const item of instruments.slice(0,100)) { const row=document.createElement("div"); row.className="settings-row"; const name=document.createElement("strong"); name.textContent=item.symbol; const meta=document.createElement("span"); meta.textContent="PROVIDER RETURNED · NOT VERIFIED"; row.append(name,meta); list.appendChild(row); }
-    }
-    if (!instruments.length) {
-      selector.innerHTML='<option value="">No active provider instruments</option>'; if(list)list.textContent="No active provider instruments returned for this book.";
-      state.symbol=""; state.candles=[]; if(state.candleSeries)state.candleSeries.setData([]);
-      setText("signalDirection","WAIT"); setText("signalReason","No active provider instruments were returned."); setConnection(false,"BROKER DATA NOT VERIFIED"); showChartError("No active broker instruments returned for this book."); return;
-    }
-    const preferred=instruments.some(item=>item.symbol===state.symbol)?state.symbol:instruments[0].symbol;
-    state.symbol=preferred; selector.value=preferred; if(brokerSelect)brokerSelect.value=preferred;
-    setText("assetInfo",instruments.length+" active "+book+" instruments returned by "+broker+". Broker status remains NOT VERIFIED.");
-    await changeInstrument(preferred);
-  } catch(error) {
-    if(requestId!==state.catalogueRequestNumber)return;
-    state.supportedSymbols=[]; selector.innerHTML='<option value="">Broker catalogue unavailable</option>';
-    setText("brokerFeedStatus",error.status===401?"AUTH REQUIRED":error.status===503?"NOT CONFIGURED":"UNAVAILABLE");
-    setText("brokerFeedMessage",error.message||"Broker catalogue unavailable."); setConnection(false,"BROKER DATA NOT VERIFIED"); showChartError(error.message||"Broker catalogue unavailable.");
-  }
-}
-
 /* VERIFIED MARKET CATALOGUE */
 
 async function loadMarketCatalogue() {
@@ -356,14 +293,6 @@ function handleMarketChange() {
   const selector = $("marketType");
   if (!selector) return;
   state.market = selector.value;
-  if (isBrokerProvider() && state.market !== "binary") {
-    state.market = "forex";
-    selector.value = "binary";
-    showNotice("Quotex and Pocket Option instruments are loaded through Binary Broker mode. SUPER ONE X supports Forex currency pairs only.");
-    loadMarketCatalogue();
-    return;
-  }
-  if (state.market === "binary" && isBrokerProvider()) { loadMarketCatalogue(); return; }
   if (state.market !== "forex") {
     stopSocket();
     if (state.snapshotTimer) clearInterval(state.snapshotTimer);
@@ -826,50 +755,9 @@ function renderICTDiagnostics(candles) {
 
 /* SIGNAL DISPLAY */
 
-function renderBrokerSignalsBlocked() {
-  const reason = isBrokerProvider()
-    ? "Broker candles are for chart research only. BUY/SELL stays disabled until demo-terminal prices, timing and feed freshness are independently verified."
-    : "The selected market does not have a verified signal feed. Remain on WAIT.";
-  const result = $("signalResult");
-  if (result) {
-    result.classList.remove("call", "put");
-    result.classList.add("wait");
-  }
-  setText("signalDirection", "WAIT");
-  setText("signalDescription", "Signal generation is waiting for a fresh live Forex feed.");
-  setText("signalSymbol", "—");
-  setText("signalProbability", "--/100");
-  setText("buyProbability", "0/100");
-  setText("sellProbability", "0/100");
-  const callBar = $("buyProbabilityBar");
-  const putBar = $("sellProbabilityBar");
-  if (callBar) callBar.style.width = "0%";
-  if (putBar) putBar.style.width = "0%";
-  setText("signalReason", reason);
-  setText("signalExpiry", state.expirySeconds / 60 + " MIN");
-  setText("engineStatus", "WAITING FOR VERIFICATION");
-  setText("signalEngineStatus", "SIGNALS BLOCKED");
-  setText("predictionNote", reason);
-  setText("preAdvanceDirection", "WAIT");
-  setText("preAdvanceScore", "--");
-  setText("preAdvanceRsi", "--");
-  setText("preAdvanceReason", reason);
-  setText("preCandleCheckpoint", "NOT VERIFIED");
-  setText("preCandleStatus", "WAIT");
-  setText("preCandleNote", reason);
-  setText("entryWindow", "WAIT");
-  setText("timingPhase", "NOT VERIFIED");
-  setText("timingPhaseDetail", "NOT VERIFIED");
-  setText("timingElapsed", "-- SEC");
-  setText("timingRemaining", "-- SEC");
-  setText("timingExpiry", state.expirySeconds / 60 + " MIN");
-  setText("timingReason", reason);
-}
-
 function updateSignalAnalysis() {
   if (state.provider !== "biquote" || state.market !== "forex") {
-    renderBrokerSignalsBlocked();
-    return;
+    setText("signalDirection","WAIT"); setText("signalReason","Forex market data is unavailable."); return;
   }
 
   const rawAnalysis = analyseCandles();
@@ -1885,92 +1773,6 @@ function startStaleCheck() {
   }, 3000);
 }
 
-/* READ-ONLY BROKER CATALOGUE */
-async function loadBrokerCatalogue() {
-  const broker = $("brokerProviderSelect")?.value || "quotex";
-  const book = $("brokerBookSelect")?.value || "regular";
-  const list = $("brokerInstrumentList");
-  const client = window.SUPER_ONE_BROKER_FEED;
-  setText("brokerFeedStatus", "CHECKING");
-  setText("brokerFeedMessage", "Requesting provider-returned catalogue. Broker status remains NOT VERIFIED.");
-  if (list) list.replaceChildren();
-  if (!client) { setText("brokerFeedStatus", "CLIENT UNAVAILABLE"); return; }
-  const button = $("loadBrokerCatalogueButton");
-  if (button) { button.disabled = true; button.textContent = "LOADING CATALOGUE..."; }
-  try {
-    const result = await client.catalogue(broker, book);
-    const instruments = Array.isArray(result.instruments) ? result.instruments.filter(item => item && item.active === true && item.book === book && isForexInstrument(item)) : [];
-    setText("brokerFeedStatus", "NOT VERIFIED");
-    setText("brokerInstrumentCount", String(instruments.length));
-    setText("brokerFeedMessage", result.message || "Provider catalogue received; terminal comparison is still required.");
-    if (!list) return;
-    if (!instruments.length) {
-      const empty = document.createElement("p");
-      empty.className = "empty-state";
-      empty.textContent = "No provider-returned " + book.toUpperCase() + " instruments. No symbols have been fabricated.";
-      list.appendChild(empty);
-      return;
-    }
-    const instrumentSelect = $("brokerInstrumentSelect");
-    if (instrumentSelect) instrumentSelect.replaceChildren();
-    instruments.forEach(item => {
-      const symbol = String(item.symbol || "");
-      if (!symbol || symbol.length > 64) return;
-      if (instrumentSelect) {
-        const option = document.createElement("option");
-        option.value = symbol;
-        option.textContent = symbol;
-        instrumentSelect.appendChild(option);
-      }
-      const row = document.createElement("div");
-      row.className = "settings-row";
-      const name = document.createElement("strong");
-      name.textContent = symbol;
-      const meta = document.createElement("span");
-      meta.textContent = "PROVIDER RETURNED · NOT VERIFIED";
-      row.append(name, meta);
-      list.appendChild(row);
-    });
-  } catch (error) {
-    setText("brokerFeedStatus", error.status === 401 ? "AUTH REQUIRED" : error.status === 503 ? "NOT CONFIGURED" : "UNAVAILABLE");
-    setText("brokerFeedMessage", error.message || "Broker catalogue unavailable.");
-    setText("brokerInstrumentCount", "0");
-    if (list) {
-      const empty = document.createElement("p");
-      empty.className = "empty-state";
-      empty.textContent = error.message || "Broker catalogue unavailable.";
-      list.appendChild(empty);
-    }
-  } finally {
-    if (button) { button.disabled = false; button.textContent = "LOAD PROVIDER CATALOGUE"; }
-  }
-}
-
-async function loadBrokerCandlePreview() {
-  const broker = $("brokerProviderSelect")?.value || "quotex";
-  const book = $("brokerBookSelect")?.value || "regular";
-  const symbol = $("brokerInstrumentSelect")?.value || "";
-  const timeframe = $("brokerTimeframeSelect")?.value || "1m";
-  if (!symbol) { setText("brokerCandlePreview", "Choose a provider-returned instrument first."); return; }
-  const button = $("loadBrokerCandlesButton");
-  if (button) { button.disabled = true; button.textContent = "FETCHING..."; }
-  setText("brokerCandlePreview", "Requesting broker-native candles. These remain unverified and are excluded from signals.");
-  try {
-    const result = await window.SUPER_ONE_BROKER_FEED.candles(broker, book, symbol, timeframe, 30);
-    const candles = window.SUPER_ONE_BROKER_MARKET?.normalize(result, { broker, book, symbol, timeframe });
-    setText("brokerFeedStatus", "NOT VERIFIED");
-    if (!Array.isArray(candles) || !candles.length) { setText("brokerCandlePreview", result.message || "No validated broker candles returned."); return; }
-    const latest = candles[candles.length - 1];
-    const time = new Date(latest.timestamp).toLocaleString("en-IN");
-    setText("brokerCandlePreview", candles.length + " validated provider candles · " + symbol + " · " + timeframe.toUpperCase() + " · latest O " + latest.open + " / H " + latest.high + " / L " + latest.low + " / C " + latest.close + " · " + time + " · STATUS NOT VERIFIED. This preview is not connected to the signal engine.");
-  } catch (error) {
-    setText("brokerFeedStatus", error.status === 401 ? "AUTH REQUIRED" : error.status === 503 ? "NOT CONFIGURED" : "UNAVAILABLE");
-    setText("brokerCandlePreview", error.message || "Broker candles unavailable.");
-  } finally {
-    if (button) { button.disabled = false; button.textContent = "FETCH BROKER CANDLES (PREVIEW)"; }
-  }
-}
-
 /* USER INTERACTIONS */
 
 function loadTelegramWorkerSetting() {
@@ -2010,31 +1812,6 @@ function saveTelegramWorkerSetting() {
 }
 
 function setupEventListeners() {
-  const brokerLoadButton=$("loadBrokerCatalogueButton");
-  $("loadBrokerCandlesButton")?.addEventListener("click", loadBrokerCandlePreview);
-  brokerLoadButton?.addEventListener("click", loadBrokerCatalogue);
-  $("brokerProviderSelect")?.addEventListener("change", () => {
-    if(isBrokerProvider($("brokerProviderSelect").value)){
-      state.provider=$("brokerProviderSelect").value;
-      if(providerSelector)providerSelector.value=state.provider;
-      state.market="forex";
-      if(marketSelector)marketSelector.value="binary";
-      loadMarketCatalogue();
-    }
-    setText("brokerFeedStatus", "NOT VERIFIED");
-    setText("brokerInstrumentCount", "0");
-    setText("brokerFeedMessage", "Load the selected broker's own provider catalogue. Regular and OTC are queried separately.");
-    $("brokerInstrumentList")?.replaceChildren();
-    $("brokerInstrumentSelect")?.replaceChildren();
-    setText("brokerCandlePreview", "Load a provider catalogue before requesting candles.");
-  });
-  $("brokerBookSelect")?.addEventListener("change", () => {
-    if(isBrokerProvider())loadMarketCatalogue();
-    setText("brokerFeedStatus", "NOT VERIFIED");
-    setText("brokerInstrumentCount", "0");
-    setText("brokerFeedMessage", "Load the selected broker's own provider catalogue. No cross-market symbols are reused.");
-    $("brokerInstrumentList")?.replaceChildren();
-  });
   const providerSelector=$("providerSelect");
   const marketSelector=$("marketType");
   const assetSelector=$("assetSelect");
@@ -2045,7 +1822,6 @@ function setupEventListeners() {
     if(marketSelector)marketSelector.value=state.market;
     if(brokerMode&&$("brokerProviderSelect"))$("brokerProviderSelect").value=state.provider;
     stopSocket();
-    stopBrokerPolling();
     state.requestNumber++;
     state.candles=[];
     state.lastMessageTime=null;
