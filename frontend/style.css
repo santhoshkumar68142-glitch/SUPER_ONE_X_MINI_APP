@@ -1080,7 +1080,7 @@ select:focus {
 /* FOREX-FIRST LIVE TERMINAL LAYOUT */
 #page-home .chart-container{height:440px}
 #page-home .home-live-signal{border-color:rgba(25,186,255,.38);background:linear-gradient(145deg,rgba(14,35,56,.98),rgba(8,14,25,.99))}
-#homeSignalResult[data-direction="CALL"] .signal-result{border-color:rgba(0,230,160,.45)}
-#homeSignalResult[data-direction="PUT"] .signal-result{border-color:rgba(255,73,108,.45)}
+#homeSignalResult[data-direction="BUY"] .signal-result{border-color:rgba(0,230,160,.45)}
+#homeSignalResult[data-direction="SELL"] .signal-result{border-color:rgba(255,73,108,.45)}
 #homeSignalResult[data-direction="WAIT"] .signal-result{border-color:rgba(255,200,87,.35)}
 @media(max-width:600px){#page-home .chart-container{height:380px}}
