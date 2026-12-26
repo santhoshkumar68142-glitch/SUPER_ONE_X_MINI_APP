@@ -20,14 +20,40 @@ test("catalogue returns only provider-listed Forex pairs", async () => {
     return new Response(JSON.stringify(["EURUSD", "BTCUSDT", "XAUUSD", "GBP/JPY"]), { status: 200 });
   };
   try {
-    const rows = await provider.getProducts();
+    const rows = await provider.getProducts(true);
     assert.deepEqual(rows.map(row => row.id), ["EURUSD", "GBPJPY"]);
   } finally {
     globalThis.fetch = original;
   }
 });
 
-test("OHLC adapter normalizes provider candles and rejects non-Forex symbols", async () => {
+test("catalogue fallback requests recently quoted symbols and filters asset classes", async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async url => {
+    calls.push(String(url));
+    if (calls.length === 1) return new Response("[]", { status: 200 });
+    const parsed = new URL(String(url));
+    assert.equal(parsed.pathname, "/api/symbols");
+    assert.equal(parsed.searchParams.get("type"), "Forex");
+    assert.equal(parsed.searchParams.get("quotedWithinDays"), "7");
+    return new Response(JSON.stringify([
+      { name: "EURUSD", type: "Forex" },
+      { name: "BTCUSD", type: "Crypto" },
+      { name: "XAUUSD", type: "Commodity" },
+      { name: "GBPJPY", type: "Forex" }
+    ]), { status: 200 });
+  };
+  try {
+    const rows = await provider.getProducts(true);
+    assert.deepEqual(rows.map(row => row.id), ["EURUSD", "GBPJPY"]);
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("OHLC adapter normalizes provider candles and rejects unsupported symbols/timeframes", async () => {
   const original = globalThis.fetch;
   const timestamp = Math.floor(Date.now() / 60000) * 60000 - 60000;
   globalThis.fetch = async url => {
@@ -44,7 +70,49 @@ test("OHLC adapter normalizes provider candles and rejects non-Forex symbols", a
     assert.equal(candles[0].closed, true);
     assert.equal(candles[0].tickVolume, 35);
     await assert.rejects(provider.getCandles("BTCUSDT", "1m", 100), /Only six-letter Forex/);
+    await assert.rejects(provider.getCandles("EURUSD", "3m", 100), /Unsupported Forex timeframe/);
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+test("live SignalR adapter subscribes to ticks and candle close events", async () => {
+  const originalSignalR = globalThis.signalR;
+  const handlers = new Map();
+  const invoked = [];
+  const hub = {
+    on(name, callback) { handlers.set(name, callback); },
+    onreconnecting(callback) { handlers.set("reconnecting", callback); },
+    onreconnected(callback) { handlers.set("reconnected", callback); },
+    onclose(callback) { handlers.set("close", callback); },
+    async start() {},
+    async invoke(method, ...args) { invoked.push([method, ...args]); },
+    async stop() {}
+  };
+  globalThis.signalR = { HubConnectionBuilder: class {
+    withUrl(url) { assert.equal(url, "https://biquote.io/hubs/tick"); return this; }
+    withAutomaticReconnect() { return this; }
+    build() { return hub; }
+  }};
+  const received = [];
+  try {
+    const socket = provider.createTickerSocket("EURUSD", "1m", {
+      onTick: tick => received.push(tick),
+      onCandle: candle => received.push(candle)
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(invoked, [
+      ["Subscribe", ["EURUSD"]],
+      ["SubscribeCandles", ["EURUSD"], "1m"]
+    ]);
+    handlers.get("ReceiveTick")({
+      symbol: "EURUSD", bid: 1.1, ask: 1.1002, mid: 1.1001,
+      timestamp: new Date().toISOString(), source: "test feed"
+    });
+    assert.equal(received[0].price, 1.1001);
+    assert.equal(received[0].symbol, "EURUSD");
+    socket.close();
+  } finally {
+    globalThis.signalR = originalSignalR;
   }
 });
