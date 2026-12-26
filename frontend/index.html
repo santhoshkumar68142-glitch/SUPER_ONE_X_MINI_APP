@@ -72,7 +72,7 @@
   </select>
   <label for="assetSelect">Forex currency pair</label>
   <select id="assetSelect"><option value="">Waiting for provider catalogue...</option></select>
-  <p class="helper-text" id="assetInfo">Only supported six-letter Forex pairs are shown. Quotes are indicative and are not Quotex/Pocket Option prices.</p>
+  <p class="helper-text" id="assetInfo">Only supported six-letter Forex pairs are shown. Quotes are indicative and are not broker platforms prices.</p>
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">MARKET MONITOR</p><h3>LIVE CANDLE CHART</h3><p class="muted" id="chartAsset">Select an instrument</p></div><div class="chart-price"><strong id="currentPrice">--</strong><span id="priceChange">Awaiting data</span></div></div>
@@ -99,7 +99,7 @@
    <div><span>ENTRY WINDOW</span><strong id="homeSignalEntryWindow">WAIT</strong></div>
    <div><span>CANDLE COUNTDOWN</span><strong id="homeSignalCountdown">--:--</strong></div>
   </div>
-  <p class="signal-note" id="homeSignalReason">Waiting for verified live Forex ticks and broker candle data. No entry recommendation until the feed is verified.</p>
+  <p class="signal-note" id="homeSignalReason">Waiting for a fresh indicative Forex tick stream, valid candle history and multi-timeframe agreement.</p>
  </section>
  <section class="panel" id="brokerFeedPanel">
   <div class="section-heading"><div><p class="eyebrow">INDEPENDENT MARKET DATA</p><h3>FOREX FEED SOURCE</h3></div><strong id="brokerFeedStatus">INDICATIVE</strong></div>
@@ -150,7 +150,7 @@
   <div class="section-heading"><div><p class="eyebrow">SELECTED INSTRUMENT CONFIRMATION</p><h3>MULTI-TIMEFRAME SIGNAL GATE</h3></div><span id="selectedMtfStatus">PENDING</span></div>
   <div class="intel-grid"><div><span>MTF DIRECTION</span><strong id="selectedMtfDirection">WAIT</strong></div><div><span>TIMEFRAME AGREEMENT</span><strong id="selectedMtfAgreement">--</strong></div></div>
   <button type="button" class="primary-button" id="runSelectedMtfButton">REFRESH SELECTED-PAIR MTF</button>
-  <p class="helper-text" id="selectedMtfDetail">A matching completed-candle consensus is required before BUY/SELL can pass the signal quality filter.</p>
+  <p class="helper-text" id="selectedMtfDetail">A matching completed-candle consensus across Forex timeframes is required before BUY/SELL can pass the signal quality filter.</p>
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">PRE-ADVANCE MODEL</p><h3>NEXT CANDLE DIRECTION CHECK</h3></div><span class="section-indicator">COMPLETED DATA</span></div>
@@ -270,7 +270,7 @@
  <div id="alertsCentreList"><p class="empty-state">No qualifying alerts recorded yet.</p></div>
  <p class="helper-text">Alerts require the Mini App to be active and a fresh, verified Forex DEMO feed. Unverified or stale data must never trigger a live signal.</p></section>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT RULES</p><h3>QUALITY REQUIREMENTS</h3></div></div>
- <div class="settings-row"><strong>Feed status</strong><span>Fresh verified Forex DEMO stream only</span></div>
+ <div class="settings-row"><strong>Feed status</strong><span>Fresh independent Forex tick stream only</span></div>
  <div class="settings-row"><strong>Direction</strong><span>BUY / SELL only; otherwise WAIT</span></div>
  <div class="settings-row"><strong>Timing</strong><span>35-second checkpoint and candle opening window</span></div>
  <div class="settings-row"><strong>Score filter</strong><span>Uses the configured minimum model score</span></div>
@@ -337,7 +337,7 @@
  </section>
  <section class="panel alert-panel">
   <div class="section-heading"><div><p class="eyebrow">NOTIFICATION CENTRE</p><h3>DEVICE SIGNAL ALERTS</h3></div><span id="alertStatus">DISABLED</span></div>
-  <p class="helper-text">Opt-in browser notifications. Alerts require fresh, verified Forex DEMO feed data; stale or unverified broker feeds are excluded.</p>
+  <p class="helper-text">Opt-in browser notifications. Alerts require fresh live Forex ticks and completed-candle confirmation; stale feeds are excluded.</p>
   <button type="button" class="primary-button" id="enableNotificationsButton">ENABLE DEVICE NOTIFICATIONS</button>
   <div class="alert-settings"><label for="alertToggle">Signal notifications</label><input type="checkbox" id="alertToggle"></div>
   <div class="alert-settings"><label for="soundToggle">Alert sound preference</label><input type="checkbox" id="soundToggle"></div>
@@ -366,7 +366,7 @@
 <footer class="app-footer">
  <div class="footer-brand">SUPER ONE <span>X</span></div>
  <p>FOREX MARKET INTELLIGENCE PLATFORM</p>
- <p>Signals are estimates, not guaranteed outcomes.</p>
+ <p>Signals are estimates based on indicative FX data, not guaranteed outcomes.</p>
  <p>Display-only system. No broker order execution.</p>
 </footer>
 </div>
