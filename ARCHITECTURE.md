@@ -1,3 +1,7 @@
+# Current scope lock: Forex only
+
+The active application must expose only Forex currency pairs returned by the selected Quotex DEMO or Pocket Option DEMO provider. Public crypto exchange feeds (including Binance and Coinbase), stocks, commodities and indices are disabled in the application path. Home layout priority is a large selected-pair candle chart followed by the live pre-advance signal and entry-timing panel. Broker feed status remains unverified until terminal comparison; never infer live status from a catalogue or candle-history response.
+
 SUPER_ONE_X_MINI_APP — Architecture
 
 1. Project Vision
