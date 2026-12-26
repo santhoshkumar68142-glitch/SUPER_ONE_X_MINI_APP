@@ -42,7 +42,7 @@ Provider documentation and terms:
 ## Open-source and free-data research
 
 - BiQuote: current primary live-feed integration; verify current endpoint behavior and terms before every production release.
-- Dukascopy Node: https://github.com/Leo48190/dukascopy-node — open-source historical tick/candle downloader for research and backtesting; do not treat it as a live stream.
+- Dukascopy Node: https://github.com/Leo4815162342/dukascopy-node — open-source historical tick/candle downloader for research and backtesting; do not treat it as a live stream.
 - SiftingIO: https://sifting.io/free-market-data-api — optional free Forex WebSocket candidate; account/key, coverage and redistribution terms must be checked before integration.
 - Twelve Data: https://twelvedata.com/forex — historical and rate API candidate; free-tier limits and streaming permissions must be checked before integration.
 - GitHub repositories are research inputs only. Check license, maintenance, dependencies, security and data-source permissions before reusing code. Do not blindly copy complete projects.
