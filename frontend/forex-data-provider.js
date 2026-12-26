@@ -28,7 +28,6 @@
     if (Array.isArray(payload?.candles)) return payload.candles;
     if (Array.isArray(payload?.bars)) return payload.bars;
     if (Array.isArray(payload?.results)) return payload.results;
-    if (Array.isArray(payload?.items)) return payload.items;
     if (Array.isArray(payload?.symbols)) return payload.symbols;
     if (Array.isArray(payload?.instruments)) return payload.instruments;
     if (Array.isArray(payload?.items)) return payload.items;
@@ -97,7 +96,8 @@
     hub.on("ReceiveTick",tick=>{
       if(stopped||symbolOf(tick)!==instrument)return;
       const normalized={provider:"biquote",instrument,bid:Number(tick.bid),ask:Number(tick.ask),price:Number(tick.mid ?? (Number(tick.bid)+Number(tick.ask))/2),timestamp:timestampOf(tick.timestamp ?? tick.time ?? tick.ts ?? Date.now()),marketState:String(tick.marketState||"open").toLowerCase(),stale:tick.stale===true,quoteAgeSeconds:Number(tick.quoteAgeSeconds??0),receivedAt:Date.now()};
-      if(normalized.stale||normalized.marketState==="closed"||normalized.quoteAgeSeconds>15){callbacks.onStatus?.("MARKET_CLOSED");return;}
+      if(normalized.marketState==="closed"){callbacks.onStatus?.("MARKET_CLOSED");return;}
+      if(normalized.stale||normalized.quoteAgeSeconds>15){callbacks.onStatus?.("STALE");return;}
       if(Number.isFinite(normalized.price)&&normalized.price>0&&Number.isFinite(normalized.timestamp))callbacks.onTick?.(normalized);
     });
     hub.on("ReceiveCandle",bar=>{
