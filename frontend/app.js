@@ -337,7 +337,7 @@ async function loadCandles() {
     const rows=await provider.getCandles(symbol,interval,CONFIG.HISTORY_LIMIT);
     if(requestId!==state.requestNumber||symbol!==state.symbol||interval!==state.interval)return;
     const duration=getIntervalMilliseconds();
-    const candles=rows.map(c=>({...c,time:Math.floor(c.timestamp/1000),closeTime:c.timestamp+duration-1,closed:c.timestamp+duration<=Date.now()}));
+    const candles=rows.map(c=>({...c,time:Math.floor(c.timestamp/1000),closeTime:c.timestamp+duration-1,closed:c.isOpen===true?false:(c.closed===true||c.timestamp+duration<=Date.now())}));
     if(!candles.length)throw new Error("No valid Forex candles returned.");
     state.candles=candles;if(state.candleSeries){state.candleSeries.setData(candles.map(c=>({time:c.time,open:c.open,high:c.high,low:c.low,close:c.close})));state.chart.timeScale().fitContent();}
     hideChartPlaceholder();state.lastMessageTime=Date.now();state.lastStreamMessageTime=null;renderProviderHealth();updateLatestCandle();
@@ -380,9 +380,10 @@ function connectSocket(){
   const api=window.SUPER_ONE_FOREX_PROVIDER;if(!api){setConnection(false,"FOREX STREAM UNAVAILABLE");return;}
   const generation=state.socketGeneration;let socketRef;
   try{
-    socketRef=api.createTickerSocket(state.symbol,{
-      onStatus(status){if(generation!==state.socketGeneration)return;if(status==="CONNECTED"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM CONNECTED · WAITING FOR FIRST TICK");}else if(status==="RECONNECTING"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM RECONNECTING");}else if(status==="ERROR"||status==="DISCONNECTED"){setConnection(false,"STREAM INTERRUPTED");scheduleSocketReconnect("Forex tick stream "+status.toLowerCase());}},
+    socketRef=api.createTickerSocket(state.symbol,state.interval,{
+      onStatus(status){if(generation!==state.socketGeneration)return;if(status==="CONNECTED"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM CONNECTED · WAITING FOR FIRST TICK");}else if(status==="RECONNECTING"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM RECONNECTING");}else if(status==="MARKET_CLOSED"){state.streamConnectedAt=null;setConnection(false,"MARKET CLOSED · WAITING FOR NEXT SESSION");setText("signalDirection","WAIT");setText("signalReason","Forex market is closed or the last provider quote is stale.");updateSignalAnalysis();}else if(status==="ERROR"||status==="DISCONNECTED"){setConnection(false,"STREAM INTERRUPTED");scheduleSocketReconnect("Forex tick stream "+status.toLowerCase());}},
       onTick(tick){if(generation!==state.socketGeneration||state.socket!==socketRef)return;const age=Date.now()-tick.timestamp;if(age<0||age>CONFIG.STALE_AFTER_MS*2)return;state.lastMessageTime=Date.now();state.lastStreamMessageTime=Date.now();state.reconnectAttempts=0;state.streamConnectedAt=null;setConnection(true,"LIVE INDICATIVE · BIQUOTE FX");receiveLiveTick(tick);},
+      onCandle(candle){if(generation!==state.socketGeneration||state.socket!==socketRef)return;receiveProviderCandle(candle);},
       onError(error){if(generation!==state.socketGeneration)return;console.warn("Forex stream error",error);scheduleSocketReconnect("Forex stream transport error");}
     });state.socket=socketRef;
   }catch(error){setConnection(false,"FOREX STREAM ERROR");scheduleSocketReconnect(error.message||"Stream could not start");}
@@ -390,6 +391,23 @@ function connectSocket(){
 function recoverStaleSocket(reason){
   if(state.provider!=="biquote"||state.market!=="forex")return;setConnection(false,"DATA STALE");setText("signalReason",reason);
   const socket=state.socket;stopSocket();try{socket?.close();}catch(_){}scheduleSocketReconnect(reason);
+}
+function receiveProviderCandle(bar){
+  if(bar.instrument!==state.symbol||bar.timeframe!==state.interval||!bar.closed)return;
+  const duration=getIntervalMilliseconds(),timestamp=Math.floor(bar.timestamp/duration)*duration;
+  const candle={...bar,timestamp,time:Math.floor(timestamp/1000),closeTime:timestamp+duration-1,closed:true};
+  const existingIndex=state.candles.findIndex(item=>item.timestamp===timestamp);
+  let shouldProcess=false;
+  if(existingIndex>=0){
+    shouldProcess=!state.candles[existingIndex].closed;
+    state.candles[existingIndex]=candle;
+  }else{
+    state.candles.push(candle);state.candles.sort((a,b)=>a.timestamp-b.timestamp);shouldProcess=true;
+  }
+  if(state.candles.length>CONFIG.HISTORY_LIMIT)state.candles=state.candles.slice(-CONFIG.HISTORY_LIMIT);
+  if(state.candleSeries)state.candleSeries.update({time:candle.time,open:candle.open,high:candle.high,low:candle.low,close:candle.close});
+  if(shouldProcess)handleClosedCandle(candle);
+  updateLatestCandle();renderProviderHealth();updateSignalAnalysis();
 }
 function receiveLiveTick(tick){
   const duration=getIntervalMilliseconds(),timestamp=Math.floor(tick.timestamp/duration)*duration;let candle=state.candles[state.candles.length-1];
