@@ -1275,7 +1275,7 @@ async function runSelectedPairMTF() {
   if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
-    setText("selectedMtfDetail", isBrokerProvider() ? "Independent Forex multi-timeframe confirmation is unavailable." : "Waiting for aligned 1m, 5m, 15m, 1h, 4h and 1d Forex candle trends.");
+    setText("selectedMtfDetail", "Waiting for aligned 1m, 5m, 15m, 1h, 4h and 1d Forex candle trends.");
     updateSignalAnalysis();
     return;
   }
@@ -1817,10 +1817,8 @@ function setupEventListeners() {
   const assetSelector=$("assetSelect");
   if(providerSelector) providerSelector.addEventListener("change",()=>{
     state.provider="biquote";
-    const brokerMode=isBrokerProvider();
     state.market="forex";
     if(marketSelector)marketSelector.value=state.market;
-    if(brokerMode&&$("brokerProviderSelect"))$("brokerProviderSelect").value=state.provider;
     stopSocket();
     state.requestNumber++;
     state.candles=[];
@@ -1867,7 +1865,6 @@ function setupEventListeners() {
     state.provider="biquote";
     state.market="forex"; state.provider="biquote";
     if($("marketType"))$("marketType").value=state.market;
-    if(isBrokerProvider(saved.provider)&&$("brokerProviderSelect"))$("brokerProviderSelect").value=saved.provider;
     if($("binaryExpirySelect"))$("binaryExpirySelect").value=String(saved.expirySeconds||60);
     state.expirySeconds=saved.expirySeconds||60;
     $("alertToggle")?.addEventListener("change",e=>prefs.save({notifications:e.target.checked}));
