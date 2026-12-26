@@ -44,46 +44,6 @@ export default {
   if(request.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:cors}):new Response(null,{status:403,headers:cors});
   if(origin&&!allowed)return json({ok:false,error:"Origin not allowed"},403,cors);
   if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"SUPER_ONE_X Telegram alert worker",telegramConfigured:Boolean(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID&&env.ALLOWED_TELEGRAM_USER_IDS),telegramAuth:"Telegram Mini App initData HMAC",timestamp:new Date().toISOString()},200,cors);
-  if(url.pathname.startsWith("/broker-feed/")) {
-   if(request.method!=="GET")return json({ok:false,error:"Broker feed proxy accepts GET only"},405,{...cors,"Allow":"GET, OPTIONS"});
-   if(!allowed)return json({ok:false,error:"A configured Mini App origin is required"},403,cors);
-   if(!env.TELEGRAM_BOT_TOKEN||!env.ALLOWED_TELEGRAM_USER_IDS)return json({ok:false,error:"Telegram access control is not configured"},503,cors);
-   const identity=await verifyTelegramInitData(request.headers.get("X-Telegram-Init-Data")||"",env.TELEGRAM_BOT_TOKEN);
-   if(!identity)return json({ok:false,error:"Invalid or expired Telegram Mini App authentication"},401,cors);
-   const users=String(env.ALLOWED_TELEGRAM_USER_IDS).split(",").map(x=>x.trim()).filter(Boolean);
-   if(!users.includes(identity.userId))return json({ok:false,error:"Telegram user is not authorized"},403,cors);
-   const path=url.pathname.slice("/broker-feed/".length);
-   const safe=/^v1\/providers$/.test(path)||/^v1\/catalogue\/(quotex|pocket_option)\/(regular|otc)$/.test(path)||/^v1\/candles\/(quotex|pocket_option)\/(regular|otc)\/[A-Za-z0-9._-]{1,64}$/.test(path);
-   if(!safe)return json({ok:false,error:"Unsupported broker feed route"},404,cors);
-   const brokerMatch=path.match(/^v1\/(?:catalogue|candles)\/(quotex|pocket_option)\//);
-   const broker=brokerMatch?.[1]||"";
-   const gatewayUrl=broker==="quotex"
-    ? (env.QUOTEX_FEED_GATEWAY_URL||env.BROKER_FEED_GATEWAY_URL)
-    : broker==="pocket_option"
-     ? (env.POCKET_OPTION_FEED_GATEWAY_URL||env.BROKER_FEED_GATEWAY_URL)
-     : env.BROKER_FEED_GATEWAY_URL;
-   const gatewayKey=broker==="quotex"
-    ? (env.QUOTEX_FEED_API_KEY||env.BROKER_FEED_API_KEY)
-    : broker==="pocket_option"
-     ? (env.POCKET_OPTION_FEED_API_KEY||env.BROKER_FEED_API_KEY)
-     : env.BROKER_FEED_API_KEY;
-   if(!gatewayUrl||!gatewayKey)return json({ok:false,error:"Broker feed gateway is not configured for this provider"},503,cors);
-   const query=new URLSearchParams();
-   if(url.searchParams.has("timeframe"))query.set("timeframe",url.searchParams.get("timeframe"));
-   if(url.searchParams.has("limit"))query.set("limit",url.searchParams.get("limit"));
-   const upstreamBase=String(gatewayUrl).replace(/\/+$/,"");
-   let upstream;
-   try {
-    upstream=await fetch(upstreamBase+"/"+path+(query.size?"?"+query.toString():""),{
-     method:"GET",headers:{"X-Broker-Feed-Key":gatewayKey,"Accept":"application/json"},
-     signal:AbortSignal.timeout(20000)
-    });
-   } catch {return json({ok:false,error:"Broker feed gateway unavailable"},502,cors);}
-   const body=await upstream.text();
-   if(body.length>2_000_000)return json({ok:false,error:"Broker feed response too large"},502,cors);
-   let parsed;try{parsed=JSON.parse(body);}catch{return json({ok:false,error:"Broker feed returned invalid JSON"},502,cors);}
-   return json(parsed,upstream.status,cors);
-  }
   if(url.pathname==="/telegram-alert"&&request.method==="POST") {
    if(!allowed)return json({ok:false,error:"A configured Mini App origin is required"},403,cors);
    if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID||!env.ALLOWED_TELEGRAM_USER_IDS)return json({ok:false,error:"Telegram worker is not fully configured"},503,cors);
@@ -96,8 +56,8 @@ export default {
    if(raw.tooLarge)return json({ok:false,error:"Alert payload is too large"},413,cors);
    let body;try{body=JSON.parse(raw.text);}catch{return json({ok:false,error:"Invalid JSON"},400,cors);}
    const direction=body?.direction,symbol=String(body?.symbol||""),timeframe=String(body?.timeframe||""),score=Number(body?.score),expiry=Number(body?.expirySeconds);
-   if(!["CALL","PUT"].includes(direction)||!/^[A-Z0-9._-]{2,24}$/.test(symbol)||!/^(1m|2m|3m|5m|10m|15m|30m|1h|2h|4h|1d)$/.test(timeframe)||![60,120,180,300,600].includes(expiry)||!Number.isFinite(score)||score<0||score>100)return json({ok:false,error:"Invalid alert payload"},400,cors);
-   const message=["SUPER ONE X · "+direction,"Instrument: "+symbol,"Timeframe: "+timeframe,"Expiry: "+expiry/60+"m","Model score: "+score+"/100","Research estimate only. Confirm broker feed independently."].join("\n");
+   if(!["BUY","SELL"].includes(direction)||!/^[A-Z0-9._-]{2,24}$/.test(symbol)||!/^(1m|2m|3m|5m|10m|15m|30m|1h|2h|4h|1d)$/.test(timeframe)||![60,120,180,300,600].includes(expiry)||!Number.isFinite(score)||score<0||score>100)return json({ok:false,error:"Invalid alert payload"},400,cors);
+   const message=["SUPER ONE X · "+direction,"Forex pair: "+symbol,"Timeframe: "+timeframe,"Expiry: "+expiry/60+"m","Model score: "+score+"/100","Indicative Forex research only; prices may differ from broker quotes."].join("\n");
    let sent;try{sent=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:env.TELEGRAM_CHAT_ID,text:message,disable_web_page_preview:true})});}catch{return json({ok:false,error:"Telegram transport unavailable"},502,cors);}
    if(!sent.ok)return json({ok:false,error:"Telegram delivery failed"},502,cors);
    let result;try{result=await sent.json();}catch{return json({ok:false,error:"Telegram returned an invalid response"},502,cors);}
