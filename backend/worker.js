@@ -36,6 +36,91 @@ async function verifyTelegramInitData(initData,botToken,nowSeconds=Math.floor(Da
  if(!user||!Number.isSafeInteger(user.id)||user.id<=0)return null;
  return Object.freeze({userId:String(user.id),authDate});
 }
+
+function isForexSymbol(value) {
+ const symbol=String(value||"").toUpperCase();
+ const currencies=new Set("AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL".split(" "));
+ return /^[A-Z]{6}$/.test(symbol)&&currencies.has(symbol.slice(0,3))&&currencies.has(symbol.slice(3))&&symbol.slice(0,3)!==symbol.slice(3);
+}
+function isAllowedUser(userId,env) {
+ return String(env.ALLOWED_TELEGRAM_USER_IDS||"").split(",").map(x=>x.trim()).filter(Boolean).includes(String(userId));
+}
+function base64UrlEncode(bytes) {
+ let binary="";for(const byte of new Uint8Array(bytes))binary+=String.fromCharCode(byte);
+ return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function base64UrlDecode(value) {
+ const normalized=String(value||"").replace(/-/g,"+").replace(/_/g,"/");
+ const padded=normalized+"=".repeat((4-normalized.length%4)%4);
+ const binary=atob(padded);return Uint8Array.from(binary,c=>c.charCodeAt(0));
+}
+async function signMarketTicket(payload,botToken) {
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(botToken),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const body=base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)));
+ const signature=base64UrlEncode(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(body)));
+ return body+"."+signature;
+}
+async function verifyMarketTicket(ticket,botToken,now=Math.floor(Date.now()/1000)) {
+ try {
+  const parts=String(ticket||"").split(".");if(parts.length!==2)return null;
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(botToken),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const expected=base64UrlEncode(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(parts[0])));
+  if(!constantTimeEqual(expected,parts[1]))return null;
+  const payload=JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0])));
+  if(!payload||!isAllowedUser(payload.u,{ALLOWED_TELEGRAM_USER_IDS:payload.allow})||!isForexSymbol(payload.s)||!Number.isInteger(payload.e)||payload.e<now||payload.e>now+90)return null;
+  return payload;
+ } catch { return null; }
+}
+async function proxySiftingStream(request,env) {
+ if(!env.SIFTINGIO_API_KEY)return json({ok:false,error:"SIFTINGIO_API_KEY is not configured"},503);
+ const url=new URL(request.url),ticket=await verifyMarketTicket(url.searchParams.get("ticket"),env.TELEGRAM_BOT_TOKEN);
+ if(!ticket)return json({ok:false,error:"Market stream ticket is invalid or expired"},401);
+ let upstreamResponse;
+ try {
+  const upstreamUrl="https://stream.sifting.io/ws/v1?key="+encodeURIComponent(env.SIFTINGIO_API_KEY);
+  upstreamResponse=await fetch(new Request(upstreamUrl,{headers:{Upgrade:"websocket"}}));
+ } catch { return json({ok:false,error:"SiftingIO stream is unreachable"},502); }
+ if(!upstreamResponse.webSocket)return json({ok:false,error:"SiftingIO did not accept the WebSocket upgrade"},502);
+ const upstream=upstreamResponse.webSocket,pair=new WebSocketPair(),client=pair[0],server=pair[1];
+ server.accept();upstream.accept();
+ let subscribed=false,closed=false;
+ const closeBoth=(code=1000,reason="Stream closed")=>{
+  if(closed)return;closed=true;
+  try{server.close(code,reason);}catch{}
+  try{upstream.close(code,reason);}catch{}
+ };
+ upstream.addEventListener("message",event=>{
+  if(closed)return;
+  let frame;try{frame=JSON.parse(event.data);}catch{return;}
+  if(frame.f==="ack"&&frame.op==="auth"&&!subscribed){
+   subscribed=true;
+   try{upstream.send(JSON.stringify({op:"subscribe",product:"fx",symbols:[ticket.s]}));}
+   catch{closeBoth(1011,"Subscribe failed");}
+   return;
+  }
+  if(frame.f==="ack"&&frame.op==="subscribe"&&frame.product==="fx"){
+   try{server.send(JSON.stringify({f:"status",status:"CONNECTED"}));}catch{closeBoth();}
+   return;
+  }
+  if(frame.f==="tick"&&frame.class==="fx"&&String(frame.s||"").toUpperCase()===ticket.s){
+   try{server.send(JSON.stringify(frame));}catch{closeBoth();}
+   return;
+  }
+  if(frame.f==="error"){
+   try{server.send(JSON.stringify(frame));}catch{}
+  }
+ });
+ server.addEventListener("message",event=>{
+  if(closed)return;
+  try{const message=JSON.parse(event.data);if(message?.op==="ping")upstream.send(JSON.stringify({op:"ping"}));}catch{}
+ });
+ server.addEventListener("close",()=>closeBoth());
+ server.addEventListener("error",()=>closeBoth(1011,"Client socket error"));
+ upstream.addEventListener("close",event=>closeBoth(event.code||1000,event.reason||"Upstream closed"));
+ upstream.addEventListener("error",()=>closeBoth(1011,"Upstream socket error"));
+ return new Response(null,{status:101,webSocket:client});
+}
+
 export default {
  async fetch(request,env) {
   const url=new URL(request.url),origin=request.headers.get("Origin")||"";
@@ -43,6 +128,40 @@ export default {
   const allowed=Boolean(origin&&(origins.includes(origin)||origin===url.origin)),cors=corsHeaders(allowed?origin:"");
   if(request.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:cors}):new Response(null,{status:403,headers:cors});
   if(origin&&!allowed)return json({ok:false,error:"Origin not allowed"},403,cors);
+
+  if(url.pathname==="/market-ticket"&&request.method==="POST") {
+   if(!env.TELEGRAM_BOT_TOKEN||!env.ALLOWED_TELEGRAM_USER_IDS)return json({ok:false,error:"Telegram market access is not configured"},503,cors);
+   const identity=await verifyTelegramInitData(request.headers.get("X-Telegram-Init-Data")||"",env.TELEGRAM_BOT_TOKEN);
+   if(!identity||!isAllowedUser(identity.userId,env))return json({ok:false,error:"Telegram user is not authorized"},403,cors);
+   let body;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON"},400,cors);}
+   const symbol=String(body?.symbol||"").toUpperCase();
+   if(!isForexSymbol(symbol))return json({ok:false,error:"Only currency-pair Forex symbols are allowed"},400,cors);
+   const ticket=await signMarketTicket({u:identity.userId,s:symbol,e:Math.floor(Date.now()/1000)+60,allow:String(env.ALLOWED_TELEGRAM_USER_IDS)},env.TELEGRAM_BOT_TOKEN);
+   return json({ok:true,ticket,expiresInSeconds:60},200,cors);
+  }
+  if(url.pathname.startsWith("/market-data/")&&request.method==="GET") {
+   if(!env.SIFTINGIO_API_KEY)return json({ok:false,error:"SIFTINGIO_API_KEY is not configured in Worker secrets"},503,cors);
+   const identity=await verifyTelegramInitData(request.headers.get("X-Telegram-Init-Data")||"",env.TELEGRAM_BOT_TOKEN);
+   if(!identity||!isAllowedUser(identity.userId,env))return json({ok:false,error:"Telegram user is not authorized"},403,cors);
+   const upstreamPath=url.pathname.slice("/market-data".length);
+   const quoteMatch=upstreamPath.match(/^\/v1\/last\/quote\/forex\/([A-Z]{6})$/);
+   const barsMatch=upstreamPath.match(/^\/v1\/hist\/forex\/([A-Z]{6})\/bars$/);
+   const symbol=(quoteMatch||barsMatch)?.[1]||"";
+   if(!symbol||!isForexSymbol(symbol))return json({ok:false,error:"Only supported currency-pair Forex endpoints are allowed"},400,cors);
+   try {
+    const upstreamUrl="https://api.sifting.io"+upstreamPath+url.search;
+    const upstream=await fetch(upstreamUrl,{headers:{"X-API-Key":env.SIFTINGIO_API_KEY,"Accept":"application/json","Accept-Encoding":"gzip"},cache:"no-store"});
+    const headers=new Headers({"Content-Type":upstream.headers.get("Content-Type")||"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...cors});
+    const body=await upstream.text();
+    return new Response(body,{status:upstream.status,headers});
+   } catch {return json({ok:false,error:"SiftingIO Forex REST request failed"},502,cors);}
+  }
+  if(url.pathname==="/market-stream"&&request.method==="GET") {
+   if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return json({ok:false,error:"WebSocket upgrade required"},426,cors);
+   if(!allowed)return json({ok:false,error:"Origin not allowed"},403,cors);
+   return proxySiftingStream(request,env);
+  }
+
   if(url.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"SUPER_ONE_X Telegram alert worker",telegramConfigured:Boolean(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID&&env.ALLOWED_TELEGRAM_USER_IDS),telegramAuth:"Telegram Mini App initData HMAC",timestamp:new Date().toISOString()},200,cors);
   if(url.pathname==="/telegram-alert"&&request.method==="POST") {
    if(!allowed)return json({ok:false,error:"A configured Mini App origin is required"},403,cors);
