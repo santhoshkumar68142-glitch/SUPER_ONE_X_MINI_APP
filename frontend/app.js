@@ -96,6 +96,8 @@ function setText(id, value) {
   const mirror = mirrors[id] ? $(mirrors[id]) : null;
   if (mirror) mirror.textContent = String(value);
   if (id === "signalDirection") {
+    const homeSignal = $("homeSignalResult")?.querySelector(".signal-result");
+    if (homeSignal) { homeSignal.classList.remove("call", "put", "wait"); homeSignal.classList.add(String(value).toUpperCase() === "BUY" ? "call" : String(value).toUpperCase() === "SELL" ? "put" : "wait"); }
     const card = $("homeSignalResult");
     if (card) card.dataset.direction = String(value).toUpperCase();
   }
@@ -155,7 +157,7 @@ function setConnection(connected, message) {
   state.feedStatus = connected ? "LIVE" :
     statusMessage.includes("STREAM STARTING") || statusMessage.includes("WAITING FOR DATA") ? "CONNECTING" :
     statusMessage.includes("SNAPSHOT") ? "SNAPSHOT" :
-    statusMessage.includes("STALE") ? "LIVE" : "OFFLINE";
+    statusMessage.includes("STALE") ? "STALE" : "OFFLINE";
   const snapshot = statusMessage.includes("SNAPSHOT");
   setText("connectionStatus", message);
   setText("marketStatus", connected ? "LIVE" : snapshot ? "SNAPSHOT" : "OFFLINE");
@@ -865,7 +867,7 @@ function renderBrokerSignalsBlocked() {
 }
 
 function updateSignalAnalysis() {
-  if (isBrokerProvider() || state.market !== "forex") {
+  if (state.provider !== "biquote" || state.market !== "forex") {
     renderBrokerSignalsBlocked();
     return;
   }
