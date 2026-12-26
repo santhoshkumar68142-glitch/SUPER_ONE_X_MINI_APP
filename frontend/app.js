@@ -132,8 +132,8 @@ function renderProviderHealth() {
   const report = healthApi.evaluate({
     candles: state.candles,
     timeframeMs: getIntervalMilliseconds(),
-    feedStatus: state.provider === "biquote" ? "SNAPSHOT" : (state.feedStatus || "OFFLINE"),
-    lastMessageTime: state.provider === "biquote" ? state.lastMessageTime : state.lastStreamMessageTime,
+    feedStatus: state.feedStatus || "OFFLINE",
+    lastMessageTime: state.lastStreamMessageTime || state.lastMessageTime,
     now: Date.now(),
     staleAfterMs: CONFIG.STALE_AFTER_MS
   });
@@ -918,7 +918,7 @@ function updateSignalAnalysis() {
 
   if (result) {
     result.classList.remove("call", "put", "wait");
-    result.classList.add(displayDirection === "CALL" ? "buy" : displayDirection === "PUT" ? "sell" : "wait");
+    result.classList.add(displayDirection.toLowerCase());
   }
 
   setText("signalDirection", displayDirection === "CALL" ? "BUY" : displayDirection === "PUT" ? "SELL" : "WAIT");
@@ -1109,7 +1109,7 @@ function renderAlertHistory(rows){
       const row=document.createElement("div");row.className="scanner-result-row";
       row.style.display="grid";row.style.gridTemplateColumns="1fr .8fr 1fr";row.style.gap="8px";row.style.padding="11px 5px";row.style.borderBottom="1px solid #1d2b43";
       const symbol=document.createElement("strong");symbol.textContent=String(item.symbol||"UNKNOWN");
-      const direction=document.createElement("span");direction.textContent=String(item.direction||"WAIT");direction.style.color=item.direction==="CALL"?"#00e6a0":"#ff496c";
+      const direction=document.createElement("span");direction.textContent=item.direction==="CALL"?"BUY":item.direction==="PUT"?"SELL":String(item.direction||"WAIT");direction.style.color=item.direction==="CALL"?"#00e6a0":"#ff496c";
       const detail=document.createElement("span");detail.textContent=String(item.timeframe||"--")+" · "+String(item.phase||"")+" · "+String(item.score??"--")+"/100";
       row.append(symbol,direction,detail);target.appendChild(row);
     });
@@ -1147,7 +1147,7 @@ function renderHistory() {
     result.className = "history-result-" + String(item.result || "unknown").toLowerCase();
     top.append(asset, result);
     const meta = document.createElement("p"); meta.textContent =
-      formatTime(Number(item.time || 0) * 1000) + " · " + String(item.direction || "--") +
+      formatTime(Number(item.time || 0) * 1000) + " · " + (item.direction==="CALL"?"BUY":item.direction==="PUT"?"SELL":String(item.direction || "--")) +
       " · " + String(item.timeframe || "--") + " · " + (Number(item.expirySeconds || 0) / 60 || "--") + "m expiry";
     const prices = document.createElement("p"); prices.className = "history-record-prices";
     prices.textContent = "Entry " + (Number.isFinite(item.entryPrice) ? item.entryPrice : "waiting") +
@@ -1296,9 +1296,7 @@ function renderScannerResults(result) {
     symbol.textContent = item.symbol;
 
     const direction = document.createElement("span");
-    direction.textContent = item.direction === "UNAVAILABLE"
-      ? "ERROR"
-      : item.direction + (item.direction === "WAIT" ? "" : " BIAS");
+    direction.textContent = item.direction === "UNAVAILABLE" ? "ERROR" : (item.direction === "CALL" ? "BUY" : item.direction === "PUT" ? "SELL" : "WAIT") + (item.direction === "WAIT" ? "" : " BIAS");
     direction.style.color = item.direction === "CALL"
       ? "#00e6a0"
       : item.direction === "PUT"
@@ -1339,10 +1337,10 @@ function renderScannerResults(result) {
 
   setText(
     "scannerMeta",
-    "Forex broker candle snapshot · " + timeframe +
+    "Independent Forex candle snapshot · " + timeframe +
     " · " + result.scanned + " pairs checked · " +
     result.failed + " unavailable · updated " + scannedAt +
-    ". Not a Quotex/Pocket Option broker feed."
+    ". Indicative data; not a broker-specific quote feed."
   );
 }
 
@@ -1387,7 +1385,7 @@ async function runSelectedPairMTF() {
   if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
-    setText("selectedMtfDetail", isBrokerProvider() ? "Broker MTF signal confirmation remains disabled until terminal price verification." : "Forex multi-timeframe confirmation remains WAIT until broker candles and live prices are verified against the DEMO terminal.");
+    setText("selectedMtfDetail", isBrokerProvider() ? "Independent Forex multi-timeframe confirmation is unavailable." : "Waiting for aligned 1m, 5m, 15m, 1h, 4h and 1d Forex candle trends.");
     updateSignalAnalysis();
     return;
   }
@@ -1404,10 +1402,10 @@ async function runSelectedPairMTF() {
     const result = await window.SUPER_ONE_SCANNER.analyseSymbolMultiTimeframe(state.symbol, ["1m","5m","15m","1h","4h","1d"]);
     if (result.symbol !== state.symbol) return;
     state.mtfSignalResult = { ...result, checkedAt: Date.now() };
-    setText("selectedMtfDirection", result.direction);
+    setText("selectedMtfDirection", result.direction === "CALL" ? "BUY" : result.direction === "PUT" ? "SELL" : "WAIT");
     setText("selectedMtfAgreement", result.agreement + "% · " + result.alignedTimeframes.length + "/" + result.availableTimeframes);
-    setText("selectedMtfStatus", result.direction === "WAIT" ? "NO CONSENSUS" : "CONFIRMED " + result.direction);
-    setText("selectedMtfDetail", result.timeframes.map(x => x.timeframe.toUpperCase()+": "+x.direction).join(" · ") + ". Spot-candle consensus only; not broker confirmation.");
+    setText("selectedMtfStatus", result.direction === "WAIT" ? "NO CONSENSUS" : "CONFIRMED " + (result.direction === "CALL" ? "BUY" : "SELL"));
+    setText("selectedMtfDetail", result.timeframes.map(x => x.timeframe.toUpperCase()+": "+x.direction).join(" · ") + ". Independent indicative Forex feed consensus; not a broker-specific quote.");
   } catch (error) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "MTF ERROR");
@@ -1446,7 +1444,7 @@ function renderMultiTimeframeResults(result) {
     symbol.textContent = item.symbol;
 
     const direction = document.createElement("span");
-    direction.textContent = item.direction;
+    direction.textContent = item.direction === "CALL" ? "BUY" : item.direction === "PUT" ? "SELL" : item.direction;
     direction.style.color = item.direction === "CALL"
       ? "#00e6a0"
       : item.direction === "PUT"
@@ -1474,7 +1472,7 @@ function renderMultiTimeframeResults(result) {
   setText("mtfStatus", result.scanned + " PAIRS CHECKED");
   setText(
     "mtfMeta",
-    "Forex broker candle snapshot · " + result.timeframes.map(value => value.toUpperCase()).join(", ") +
+    "Forex market-data snapshot · " + result.timeframes.map(value => value.toUpperCase()).join(", ") +
     " · Updated " + new Date(result.scannedAt).toLocaleTimeString("en-IN", { hour12: false }) +
     ". Consensus requires at least four aligned timeframes; not a binary broker feed."
   );
@@ -1484,7 +1482,7 @@ async function runMultiTimeframeScan() {
   const button = $("mtfScanButton");
   if (state.provider !== "biquote") {
     setText("mtfStatus", "SOURCE UNAVAILABLE");
-    setText("mtfMeta", "Forex multi-timeframe scanner is waiting for verified broker candles. No crypto data is used.");
+    setText("mtfMeta", "Forex multi-timeframe scanner is loading independent Forex candles.");
     return;
   }
   if (state.mtfBusy || !state.supportedSymbols.length || !window.SUPER_ONE_SCANNER) return;
@@ -1542,7 +1540,7 @@ function renderBacktestResults(result) {
     time.textContent = formatTime(trade.entryTime * 1000);
 
     const direction = document.createElement("span");
-    direction.textContent = trade.direction;
+    direction.textContent = trade.direction === "CALL" ? "BUY" : trade.direction === "PUT" ? "SELL" : trade.direction;
     direction.style.color = trade.direction === "CALL" ? "#00e6a0" : "#ff496c";
 
     const outcome = document.createElement("span");
@@ -1752,9 +1750,9 @@ async function runWalkForwardCalibration() {
 
 async function runStrategyComparison(){
  const button=$("runStrategyButton");
- if(state.provider!=="binance"||state.market!=="crypto"||!state.symbol){
+ if(state.provider!=="biquote"||state.market!=="forex"||!state.symbol){
   setText("strategyStatus","SOURCE UNAVAILABLE");
-  setText("strategyNote","Strategy Lab requires verified Forex DEMO candles; the current broker feed is not verified.");return;
+  setText("strategyNote","Strategy Lab requires historical Forex candles from the selected data source.");return;
  }
  if(!window.SUPER_ONE_STRATEGY_LAB){setText("strategyStatus","ENGINE ERROR");return;}
  if(state.strategyBusy)return;
