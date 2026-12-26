@@ -1075,3 +1075,12 @@ select:focus {
 /* TELEGRAM WORKER URL CONTROL */
 #telegramWorkerUrl{display:block;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:9px;background:#080e1b;color:var(--text);outline:none}
 #telegramWorkerUrl:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(25,186,255,.08)}
+
+
+/* FOREX-FIRST LIVE TERMINAL LAYOUT */
+#page-home .chart-container{height:440px}
+#page-home .home-live-signal{border-color:rgba(25,186,255,.38);background:linear-gradient(145deg,rgba(14,35,56,.98),rgba(8,14,25,.99))}
+#homeSignalResult[data-direction="CALL"] .signal-result{border-color:rgba(0,230,160,.45)}
+#homeSignalResult[data-direction="PUT"] .signal-result{border-color:rgba(255,73,108,.45)}
+#homeSignalResult[data-direction="WAIT"] .signal-result{border-color:rgba(255,200,87,.35)}
+@media(max-width:600px){#page-home .chart-container{height:380px}}
