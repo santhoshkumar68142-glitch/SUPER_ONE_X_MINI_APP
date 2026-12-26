@@ -1,103 +1,55 @@
-# Forex-only market-data plan
+# Forex market-data source and operating policy
 
-## Active scope
+## Active source
 
-SUPER ONE X uses only real Forex currency pairs returned by an approved provider. The UI, catalogue, chart, scanner, MTF engine, signal engine, backtests and alerts must exclude crypto, Binance, Coinbase, stocks, indices, metals, commodities and OTC symbols.
+The Mini App uses SiftingIO Forex API only. BiQuote and MT5-derived quotes have been removed from the active application. No MT5 terminal, account, login, or broker connection is required.
 
-Visible signal labels are BUY / SELL / WAIT. A stale, unavailable or unverified feed must return WAIT.
+- Product overview: https://sifting.io/product/forex
+- API docs: https://sifting.io/docs
+- WebSocket protocol: https://sifting.io/docs/websocket
+- Forex historical bars: https://sifting.io/docs/historical/forex
+- Pricing and free-tier limits: https://sifting.io/pricing?market=forex
 
-## Primary live source: BiQuote
+SiftingIO documents aggregated bid/ask quotes from multiple global liquidity and reference sources, live FX WebSocket updates, and historical OHLCV bars. Prices are indicative reference data and may differ from a broker's prices.
 
-Website and documentation:
-- https://biquote.io/
-- https://biquote.io/docs/
-- Health: https://biquote.io/health
+## Free-tier restriction
 
-The public API documents:
-- REST latest quote: GET /api/{symbol}
-- REST active catalogue: GET /api/active
-- Forex-filtered catalogue: GET /api/symbols?type=Forex&quotedWithinDays=7
-- REST OHLC: GET /api/{symbol}/ohlc?interval=1m&limit=200
-- SignalR: https://biquote.io/hubs/tick
-- Tick event: ReceiveTick; subscribe with Subscribe([symbol])
-- Closed-candle event: ReceiveCandle; subscribe with SubscribeCandles([symbol], interval)
-- Supported candle intervals: 1m, 5m, 15m, 30m, 1h, 4h, 1d.
+The free tier is $0 with no card, 10,000 REST requests/month, 60 requests/minute, one WebSocket connection and five symbol subscriptions. The provider describes Free as individual/internal, non-commercial use. The app's data endpoints are therefore restricted by the Cloudflare Worker to the authorized Telegram user ID list. Do not make this a public multi-user market-data service on the Free plan. Customer-facing display requires an eligible paid plan; raw-feed redistribution has separate restrictions.
 
-No API key or signup is required for documented read endpoints. SignalR pushes updates without REST polling. The feed is indicative third-party MT5-derived data, not broker-native or exchange-official pricing. It can be delayed, interrupted, incomplete or wrong, and has no uptime SLA. Display source attribution and continuously check marketState, stale, quoteAgeSeconds, timestamps and candle integrity.
+## Supported active symbols
 
-BiQuote's docs note that FX last and volume may be zero; use mid (or bid/ask midpoint) as the price. Tick timestamps are UTC seconds. OHLC openTime is UTC and the current open bar is marked isOpen=true. Backfilled candles may use a different upstream price basis and should be marked separately.
+The selector starts with currency pairs listed in SiftingIO's Forex symbol catalogue. Metals such as XAUUSD/XAGUSD, crypto, stocks, indices, commodities and OTC labels are rejected. Each request is validated by the upstream API and unsupported pairs are reported unavailable.
 
-## Source evaluation and permitted roles
+## Active timeframes
 
-### Dukascopy Node — historical research only
+The application uses only documented intervals: 1m, 5m, 15m, 30m, 1h and 1d. The provider's historical endpoint also documents 1w and 1mo, but these are not currently exposed in the signal UI. 4h is not supported and has been removed.
 
-Project: https://github.com/Leo4815162342/dukascopy-node
+## API architecture
 
-The Node package downloads historical tick and candle datasets. Its source-code license is MIT, but that does not automatically grant rights to redistribute the underlying market data. Use it only in a controlled backend research/backtest workflow after checking Dukascopy's current data terms. It is not a browser live-stream adapter and must not be represented as the Mini App's live feed.
+- REST history: /v1/hist/forex/{PAIR}/bars
+- Latest quote probe: /v1/last/quote/forex/{PAIR}
+- Live WebSocket: wss://stream.sifting.io/ws/v1, product fx
+- Cloudflare Worker proxies requests and holds SIFTINGIO_API_KEY as a server secret.
+- The browser never receives the provider API key.
+- WebSocket tickets are short-lived and signed server-side; market routes validate Telegram Mini App initData and the authorized user ID.
+- REST history is never used to fake live ticks. Only a fresh WebSocket tick activates LIVE status.
 
-### Twelve Data — optional private testing only
+## Signal and data safeguards
 
-Website: https://twelvedata.com/forex
-Pricing: https://twelvedata.com/pricing
+- BUY / SELL / WAIT only.
+- Completed candles only for analysis.
+- Strict model: EMA 9/21/50/100 alignment, RSI, ADX, ATR/volatility and candle body/close-location filters.
+- Multi-timeframe confirmation requires broad agreement; otherwise WAIT.
+- Tick age, candle age, pair identity, timestamp, OHLC geometry and supported interval are validated.
+- Scores are confluence scores, not win probabilities. The 80–90% objective is measured only with chronological out-of-sample and forward paper results; it is never assumed from a model score.
+- No broker login, no trade execution, no OTC, no synthetic data.
 
-The free Basic plan advertises 800 API credits/day and limited trial WebSocket access. The provider's pricing page says individual Basic usage is personal/internal and data must not be shown outside the account owner or their organization. Therefore do not use the free Basic plan to serve live prices to Telegram Mini App users. Reconsider only if an appropriate commercial/public-display license is obtained.
+## Request budget
 
-### TradingView WebSocket scraper — do not integrate into the public app
-
-Project: https://github.com/Tekyyy/tvscraper
-
-The project describes itself as an unofficial TradingView WebSocket client and explicitly warns that TradingView terms restrict automated access and prohibit redistribution of market data. It may be reviewed as a private technical research reference, but do not deploy it as a shared Mini App data source or redistribute its feed.
-
-### Other GitHub projects
-
-GitHub indicator, chart, backtesting and data-normalization libraries may be evaluated individually. Check code license, maintenance, dependencies, security and the underlying data provider's separate license. A permissive code license does not grant rights to redistribute market data.
-
-## Data normalization and validation
-
-Every candle should carry:
-- provider, instrument, timeframe
-- UTC timestamp in milliseconds and chart time in seconds
-- open, high, low, close, volume
-- closeTime, closed, receivedAt, and backfilled state when known
-
-Reject:
-- non-Forex symbols or malformed symbols
-- non-positive prices or invalid OHLC geometry
-- duplicate/out-of-order timestamps
-- future timestamps
-- stale ticks or marketState=closed
-- candles whose symbol/timeframe does not match the current selection
-
-Do not treat a successful SignalR connection as proof of live prices. Only a fresh, valid tick should activate LIVE status. REST history is a snapshot and must never be used to simulate a live stream. On disconnect, stale data must force WAIT.
-
-## Signal quality safeguards
-
-BUY/SELL can be displayed only when:
-- a fresh live provider tick has been received
-- candle history is valid and has enough completed candles
-- candle timestamps and boundaries are consistent
-- supported multi-timeframe analysis is available and aligned
-- the model score passes the configured threshold
-- pre-entry timing is valid
-
-Otherwise show WAIT. Scores are technical confluence scores, not calibrated win probabilities. Backtests must use chronological train/holdout separation and must not be presented as guaranteed future performance.
+Free tier is limited to 10,000 REST requests/month. Scanner is limited to five pairs and runs at a conservative interval; MTF checks are cached. Manual scans and repeated pair switching still consume quota. Monitor provider usage before increasing scan frequency.
 
 ## Release acceptance
 
-- Confirm the live catalogue contains only actual provider-returned six-letter Forex pairs.
-- Confirm selected pairs receive fresh tick events and correct mid/bid/ask values.
-- Compare REST OHLC with live chart candle boundaries.
-- Verify tick-to-candle updates, reconnects, stale detection and symbol switching.
-- Ensure only provider-supported timeframes are selectable.
-- Verify no crypto or unrelated market request is made by the frontend or scanner.
-- Verify BUY/SELL/WAIT consistently across Home, Signals, Scanner, MTF, History and Telegram alerts.
-- Run automated tests and production build.
-- Open the deployed Telegram Mini App and repeat checks on the deployed version.
+Do not label the system production-verified until a private SiftingIO API key is configured as Worker secret SIFTINGIO_API_KEY; Telegram authentication and authorized-user allowlist pass; the actual EURUSD quote endpoint returns valid bid/ask and a fresh timestamp; the WebSocket returns fresh fx ticks; live ticks update the active candle; candle timestamps, intervals, stale checks and reconnects pass; pair switching, signal timing, MTF, scanner, history, backtest and alerts are checked in the deployed Telegram Mini App; and tests/build verification pass.
 
-## Development
-
-- Repository: santhoshkumar68142-glitch/SUPER_ONE_X_MINI_APP
-- Work on development branch only.
-- Build: npm run build
-- Tests: npm test
-- Build verification: npm run verify:build
+If a required data check fails, show WAIT / UNAVAILABLE.

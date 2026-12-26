@@ -1084,3 +1084,58 @@ select:focus {
 #homeSignalResult[data-direction="SELL"] .signal-result{border-color:rgba(255,73,108,.45)}
 #homeSignalResult[data-direction="WAIT"] .signal-result{border-color:rgba(255,200,87,.35)}
 @media(max-width:600px){#page-home .chart-container{height:380px}}
+
+/* SUPER ONE X premium mobile workspace refresh */
+:root{--bg:#05070b;--panel:#0b111a;--panel2:#101a26;--border:#1c2a39;--blue:#39b8ff;--cyan:#00e6cf;--purple:#916dff;--green:#20e0a2;--red:#ff5874;--yellow:#ffc66b;--text:#f3f7fc;--muted:#91a2b5;--shadow:0 16px 40px rgba(0,0,0,.32)}
+html,body{background:#05070b}
+body{background:radial-gradient(ellipse at 50% -12%,rgba(0,230,207,.12),transparent 42%),linear-gradient(180deg,#070b12 0%,#05070b 72%);padding-bottom:112px}
+.app-shell{max-width:900px;padding:12px 13px 120px}
+.topbar{position:sticky;top:0;z-index:80;padding:13px 15px;border-radius:18px;border-color:#1c3543;background:rgba(7,13,20,.94);backdrop-filter:blur(18px);box-shadow:0 8px 26px rgba(0,0,0,.28)}
+.brand-icon{border-radius:14px;background:linear-gradient(145deg,#00d9ca,#1789ff);box-shadow:0 0 24px rgba(0,230,207,.2)}
+.brand h1{font-size:18px;letter-spacing:1.1px}
+.connection-status{font-size:9px;max-width:120px;text-align:right}
+.bottom-nav{position:fixed!important;left:50%!important;right:auto!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;transform:translateX(-50%)!important;width:min(96%,540px)!important;max-width:540px!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;overflow:visible!important;gap:5px!important;padding:7px!important;margin:0!important;border:1px solid rgba(0,230,207,.2)!important;border-radius:20px!important;background:rgba(6,12,19,.94)!important;box-shadow:0 12px 38px rgba(0,0,0,.58),0 0 24px rgba(0,230,207,.06)!important;backdrop-filter:blur(22px)}
+.nav-btn{min-width:0!important;padding:8px 3px!important;border-radius:13px!important;font-size:9px!important;letter-spacing:.5px}
+.nav-btn span{display:block;font-size:18px;line-height:1.1;margin-bottom:4px}
+.nav-btn.active{border-color:rgba(0,230,207,.2)!important;background:linear-gradient(180deg,rgba(0,230,207,.16),rgba(25,186,255,.07))!important;color:var(--cyan)!important;box-shadow:inset 0 0 16px rgba(0,230,207,.04)!important}
+.page-heading{padding:20px 4px 14px}
+.page-heading h2,.welcome-section h2{font-size:clamp(23px,5vw,30px);letter-spacing:-.8px}
+.eyebrow{color:var(--cyan);font-size:9px;letter-spacing:1.7px}
+.panel{padding:16px;border-radius:19px;border-color:#1b2a38;background:linear-gradient(145deg,rgba(14,24,35,.98),rgba(8,13,21,.99));box-shadow:0 12px 32px rgba(0,0,0,.24)}
+.panel:hover{border-color:rgba(0,230,207,.24)}
+.section-heading{margin-bottom:14px}
+.section-heading h3{font-size:12px;letter-spacing:.7px}
+.overview-grid{gap:8px}
+.overview-card{padding:12px 10px;border-radius:15px;border-color:#20313f;background:linear-gradient(145deg,#111d2a,#0a111a)}
+.overview-card strong{font-size:19px;color:var(--cyan)}
+.overview-card span,.overview-card small{font-size:8px}
+.market-selector select,select,input[type=search],input[type=url]{width:100%;min-height:43px;padding:10px 12px;border:1px solid #273b4c;border-radius:12px;background:#080f17;color:#eef6ff}
+label{display:block;margin:12px 0 6px;color:#b8c7d7;font-size:11px;font-weight:700}
+.chart-container{height:330px;border:1px solid #1a2c3b;border-radius:15px;overflow:hidden;background:#070d14}
+.timeframe-list{gap:6px;overflow-x:auto;padding:3px 0 9px}
+.timeframe{min-width:45px;padding:8px 10px;border-radius:10px;border:1px solid #243748;background:#0a121b;color:#9aadc0}
+.timeframe.active{border-color:rgba(0,230,207,.45);background:rgba(0,230,207,.1);color:var(--cyan)}
+.signal-result{border:1px solid #233545;border-radius:16px;background:rgba(7,14,22,.72);padding:18px}
+.signal-result.call,.signal-result.buy{border-color:rgba(32,224,162,.35);background:rgba(32,224,162,.07)}
+.signal-result.put,.signal-result.sell{border-color:rgba(255,88,116,.35);background:rgba(255,88,116,.07)}
+.signal-result.wait{border-color:#2a3a49;background:rgba(120,145,165,.06)}
+.signal-result strong{font-size:28px;letter-spacing:1px}
+.signal-metrics>div,.intel-grid>div,.performance-grid>div,.prediction-card{border:1px solid #1b2d3b;border-radius:13px;background:#09121b;padding:12px}
+.signal-metrics span,.intel-grid span,.performance-grid span,.prediction-card span{font-size:8px;color:#9aadc0;letter-spacing:.8px}
+.signal-metrics strong,.intel-grid strong,.performance-grid strong{font-size:15px;color:#f1f7ff}
+.helper-text,.muted{color:#91a2b5;line-height:1.55}
+.primary-button,.secondary-button{min-height:43px;border-radius:12px;font-weight:850;letter-spacing:.45px}
+.primary-button{background:linear-gradient(110deg,#00cbb8,#168fe7);box-shadow:0 8px 22px rgba(0,190,190,.13)}
+.secondary-button{background:#101d29;border:1px solid #2b4050;color:#c8d9e8}
+.scanner-header{border-color:#203241;color:#92a7ba}
+.history-record{border:1px solid #1b2c3b;border-radius:14px;background:#09121b;padding:13px;margin:9px 0}
+.settings-row{border-color:#1b2b39}
+.app-footer{padding:24px 10px 8px;color:#71869b}
+.more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:4px 0 16px}
+.more-tile{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-height:112px;padding:16px;border:1px solid #203545;border-radius:17px;background:linear-gradient(145deg,#101d2a,#09111a);color:#edf7ff;text-align:left}
+.more-tile span{font-size:22px;color:var(--cyan)}
+.more-tile strong{font-size:12px}
+.more-tile small{font-size:10px;color:#91a2b5}
+.more-tile:active{transform:scale(.985);border-color:rgba(0,230,207,.45)}
+@media(min-width:760px){.app-shell{padding:16px 18px 120px}.bottom-nav{bottom:14px!important}.chart-container{height:390px}.more-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:420px){.brand h1{font-size:16px}.brand-text p{font-size:7px}.connection-status{font-size:8px}.overview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.overview-card{padding:10px 7px}.overview-card strong{font-size:16px}.panel{padding:13px}.chart-container{height:285px}}

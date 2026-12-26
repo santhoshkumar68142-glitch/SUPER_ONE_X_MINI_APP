@@ -9,8 +9,8 @@
  */
 
 const CONFIG = {
-  REST_URL: "https://biquote.io",
-  WS_URL: "https://biquote.io/hubs/tick",
+  REST_URL: window.location.origin,
+  WS_URL: window.location.origin + "/market-stream",
   DEFAULT_SYMBOL: "",
   DEFAULT_INTERVAL: "1m",
   HISTORY_LIMIT: 200,
@@ -32,13 +32,12 @@ const INTERVALS = {
   "15m": { milliseconds: 900000, label: "15 MIN" },
   "30m": { milliseconds: 1800000, label: "30 MIN" },
   "1h": { milliseconds: 3600000, label: "1 HOUR" },
-"4h": { milliseconds: 14400000, label: "4 HOURS" },
   "1d": { milliseconds: 86400000, label: "1 DAY" }
 };
 
 const state = {
   market: "forex",
-  provider: "biquote",
+  provider: "siftingio",
   snapshotTimer: null,
   symbol: CONFIG.DEFAULT_SYMBOL,
   interval: CONFIG.DEFAULT_INTERVAL,
@@ -280,7 +279,7 @@ async function loadMarketCatalogue() {
     for(const p of valid){const option=document.createElement("option");option.value=p.id;option.textContent=p.id.slice(0,3)+"/"+p.id.slice(3);selector.appendChild(option);}
     const preferred=state.supportedSymbols.includes(state.symbol)?state.symbol:(state.supportedSymbols.includes("EURUSD")?"EURUSD":state.supportedSymbols[0]);
     state.symbol=preferred;selector.value=preferred;setText("activePairs",valid.length);
-    showNotice("Independent Forex feed · BiQuote MT5 indicative quotes. These are not broker-specific prices. Signals require fresh ticks and completed-candle confirmation.");
+    showNotice("Independent Forex feed · SiftingIO MT5 indicative quotes. These are not broker-specific prices. Signals require fresh ticks and completed-candle confirmation.");
     await changeInstrument(preferred);
   }catch(error){if(requestId!==state.catalogueRequestNumber)return;selector.innerHTML='<option value="">Forex data unavailable</option>';state.supportedSymbols=[];setText("activePairs","0");setConnection(false,"FOREX DATA UNAVAILABLE");showNotice(error.message||"Forex catalogue unavailable. No synthetic pairs are shown.");showChartError("No live Forex market catalogue is available.");}
 }
@@ -368,26 +367,26 @@ function stopSocket(preserveAttempts = false) {
 }
 
 function scheduleSocketReconnect(reason="CONNECTION LOST") {
-  if(state.provider!=="biquote"||!state.symbol||state.market!=="forex"||state.reconnectTimer)return;
+  if(state.provider!=="siftingio"||!state.symbol||state.market!=="forex"||state.reconnectTimer)return;
   state.reconnectAttempts++;const delay=Math.min(CONFIG.RECONNECT_MAX_DELAY_MS,CONFIG.RECONNECT_BASE_DELAY_MS*Math.pow(2,Math.min(6,state.reconnectAttempts-1)));
   setConnection(false,"RECONNECTING IN "+Math.ceil(delay/1000)+"s");setText("signalReason",reason+" · reconnecting to the Forex stream.");
   state.reconnectTimer=setTimeout(()=>{state.reconnectTimer=null;connectSocket();},delay);
 }
 function connectSocket(){
-  stopSocket(true);if(state.provider!=="biquote"||!state.symbol||state.market!=="forex")return;
+  stopSocket(true);if(state.provider!=="siftingio"||!state.symbol||state.market!=="forex")return;
   const api=window.SUPER_ONE_FOREX_PROVIDER;if(!api){setConnection(false,"FOREX STREAM UNAVAILABLE");return;}
   const generation=state.socketGeneration;let socketRef;
   try{
     socketRef=api.createTickerSocket(state.symbol,state.interval,{
-      onStatus(status){if(generation!==state.socketGeneration)return;if(status==="CONNECTED"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM CONNECTED · WAITING FOR FIRST TICK");}else if(status==="RECONNECTING"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM RECONNECTING");}else if(status==="MARKET_CLOSED"){state.streamConnectedAt=null;setConnection(false,"MARKET CLOSED · WAITING FOR NEXT SESSION");setText("signalDirection","WAIT");setText("signalReason","Forex market is closed; last known price is not treated as live.");updateSignalAnalysis();}else if(status==="STALE"){recoverStaleSocket("Provider quote age exceeded the live freshness limit.");}else if(status==="ERROR"||status==="DISCONNECTED"){setConnection(false,"STREAM INTERRUPTED");scheduleSocketReconnect("Forex tick stream "+status.toLowerCase());}},
-      onTick(tick){if(generation!==state.socketGeneration||state.socket!==socketRef)return;const age=Date.now()-tick.timestamp;if(age<0||age>CONFIG.STALE_AFTER_MS*2)return;state.lastMessageTime=Date.now();state.lastStreamMessageTime=Date.now();state.reconnectAttempts=0;state.streamConnectedAt=null;setConnection(true,"LIVE INDICATIVE · BIQUOTE FX");receiveLiveTick(tick);},
+      onStatus(status){if(generation!==state.socketGeneration)return;if(status==="CONNECTED"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM CONNECTED · WAITING FOR FIRST TICK");}else if(status==="RECONNECTING"){state.streamConnectedAt=null;setConnection(false,"STREAM RECONNECTING");}else if(status==="MARKET_CLOSED"){state.streamConnectedAt=null;setConnection(false,"MARKET CLOSED · WAITING FOR NEXT SESSION");setText("signalDirection","WAIT");setText("signalReason","Forex market is closed; last known price is not treated as live.");updateSignalAnalysis();}else if(status==="STALE"){recoverStaleSocket("Provider quote age exceeded the live freshness limit.");}else if(status==="ERROR"||status==="DISCONNECTED"){setConnection(false,"STREAM INTERRUPTED");scheduleSocketReconnect("Forex tick stream "+status.toLowerCase());}},
+      onTick(tick){if(generation!==state.socketGeneration||state.socket!==socketRef)return;const age=Date.now()-tick.timestamp;if(age<0||age>CONFIG.STALE_AFTER_MS*2)return;state.lastMessageTime=tick.timestamp;state.lastStreamMessageTime=Date.now();state.reconnectAttempts=0;state.streamConnectedAt=null;setConnection(true,"LIVE INDICATIVE · SIFTINGIO FX");receiveLiveTick(tick);},
       onCandle(candle){if(generation!==state.socketGeneration||state.socket!==socketRef)return;receiveProviderCandle(candle);},
       onError(error){if(generation!==state.socketGeneration)return;console.warn("Forex stream error",error);scheduleSocketReconnect("Forex stream transport error");}
     });state.socket=socketRef;
   }catch(error){setConnection(false,"FOREX STREAM ERROR");scheduleSocketReconnect(error.message||"Stream could not start");}
 }
 function recoverStaleSocket(reason){
-  if(state.provider!=="biquote"||state.market!=="forex")return;setConnection(false,"DATA STALE");setText("signalReason",reason);
+  if(state.provider!=="siftingio"||state.market!=="forex")return;setConnection(false,"DATA STALE");setText("signalReason",reason);
   const socket=state.socket;stopSocket();try{socket?.close();}catch(_){}scheduleSocketReconnect(reason);
 }
 function receiveProviderCandle(bar){
@@ -409,7 +408,7 @@ function receiveProviderCandle(bar){
 }
 function receiveLiveTick(tick){
   const duration=getIntervalMilliseconds(),timestamp=Math.floor(tick.timestamp/duration)*duration;let candle=state.candles[state.candles.length-1];
-  if(!candle||timestamp>candle.timestamp){if(candle&&!candle.closed){candle.closed=true;handleClosedCandle(candle);}candle={provider:"biquote",instrument:state.symbol,timeframe:state.interval,timestamp,time:Math.floor(timestamp/1000),open:tick.price,high:tick.price,low:tick.price,close:tick.price,volume:0,closeTime:timestamp+duration-1,closed:false};state.candles.push(candle);if(state.candles.length>CONFIG.HISTORY_LIMIT)state.candles.shift();}
+  if(!candle||timestamp>candle.timestamp){if(candle&&!candle.closed){candle.closed=true;handleClosedCandle(candle);}candle={provider:"siftingio",instrument:state.symbol,timeframe:state.interval,timestamp,time:Math.floor(timestamp/1000),open:tick.price,high:tick.price,low:tick.price,close:tick.price,volume:0,closeTime:timestamp+duration-1,closed:false};state.candles.push(candle);if(state.candles.length>CONFIG.HISTORY_LIMIT)state.candles.shift();}
   else if(timestamp<candle.timestamp)return;else{candle.high=Math.max(candle.high,tick.price);candle.low=Math.min(candle.low,tick.price);candle.close=tick.price;}
   if(state.candleSeries)state.candleSeries.update({time:candle.time,open:candle.open,high:candle.high,low:candle.low,close:candle.close});
   hideChartPlaceholder();updateLatestCandle();renderProviderHealth();updateSignalAnalysis();
@@ -493,109 +492,19 @@ function calculateAverageVolume(candles, period = 20) {
  */
 
 function analyseCandles() {
-  const closed = state.candles.filter((item) => item.closed);
-
-  if (closed.length < 40) {
-    return {
-      direction: "WAIT",
-      score: 0,
-      call: 50,
-      put: 50,
-      reason: "At least 40 completed candles are required."
-    };
+  const closed = state.candles.filter(item => item.closed === true);
+  const engine = window.SUPER_ONE_SCANNER;
+  if (!engine || typeof engine.analyseCandles !== "function") {
+    return { direction:"WAIT", score:0, call:50, put:50, reason:"Strict Forex analysis engine is unavailable." };
   }
-
-  const closes = closed.map((item) => item.close);
-  const ema9 = calculateEMA(closes, 9);
-  const ema21 = calculateEMA(closes, 21);
-  const rsi = calculateRSI(closes, 14);
-
-  const last = closed[closed.length - 1];
-  const previous = closed[closed.length - 2];
-  const averageVolume = calculateAverageVolume(closed, 20);
-
-  if (ema9 === null || ema21 === null || rsi === null || !last || !previous) {
-    return {
-      direction: "WAIT",
-      score: 0,
-      call: 50,
-      put: 50,
-      reason: "Insufficient indicator data."
-    };
-  }
-
-  const bullishTrend = ema9 > ema21;
-  const bearishTrend = ema9 < ema21;
-  const bullishMomentum = last.close > previous.close;
-  const bearishMomentum = last.close < previous.close;
-  const aboveFastEMA = last.close > ema9;
-  const belowFastEMA = last.close < ema9;
-
-  const volumeValid =
-    averageVolume !== null &&
-    last.volume >= averageVolume * 0.5;
-
-  const trendStrength = Math.abs((ema9 - ema21) / ema21) * 100;
-
-  let direction = "WAIT";
-  let score = 0;
-  let reason = "Trend and momentum are not sufficiently aligned.";
-
-  if (
-    bullishTrend &&
-    bullishMomentum &&
-    aboveFastEMA &&
-    rsi >= 52 &&
-    rsi <= 68 &&
-    volumeValid
-  ) {
-    direction = "CALL";
-    score = Math.min(
-      75,
-      55 +
-      Math.min(trendStrength * 4, 10) +
-      Math.min((rsi - 52) * 0.35, 5) +
-      5
-    );
-
-    reason = "Bullish EMA alignment, positive momentum, RSI and volume checks passed.";
-
-  } else if (
-    bearishTrend &&
-    bearishMomentum &&
-    belowFastEMA &&
-    rsi >= 32 &&
-    rsi <= 48 &&
-    volumeValid
-  ) {
-    direction = "PUT";
-    score = Math.min(
-      75,
-      55 +
-      Math.min(trendStrength * 4, 10) +
-      Math.min((48 - rsi) * 0.35, 5) +
-      5
-    );
-
-    reason = "Bearish EMA alignment, negative momentum, RSI and volume checks passed.";
-  }
-
-  const call = direction === "WAIT"
-    ? 50
-    : direction === "CALL"
-      ? Math.round(score)
-      : 100 - Math.round(score);
-  const put = 100 - call;
-
+  const result = engine.analyseCandles(closed);
+  const score = Number.isFinite(Number(result.score)) ? Math.round(Number(result.score)) : 0;
   return {
-    direction,
-    score: Math.round(score),
-    call,
-    put,
-    rsi: Number(rsi.toFixed(2)),
-    ema9,
-    ema21,
-    reason
+    ...result,
+    direction: ["CALL","PUT"].includes(result.direction) ? result.direction : "WAIT",
+    score,
+    call: result.direction === "CALL" ? score : result.direction === "PUT" ? 100-score : 50,
+    put: result.direction === "PUT" ? score : result.direction === "CALL" ? 100-score : 50
   };
 }
 
@@ -633,7 +542,7 @@ function getTimingState() {
       nowMs: now,
       durationMs: duration,
       expirySeconds: state.expirySeconds,
-      feedStatus: state.provider === "biquote" && state.connected ? "LIVE" : "SNAPSHOT",
+      feedStatus: state.provider === "siftingio" && state.connected ? "LIVE" : "SNAPSHOT",
       direction: "WAIT",
       score: 0
     }) || { phase: "NO_DATA", remainingSeconds: null, elapsedSeconds: null, untilStartSeconds: null };
@@ -737,7 +646,7 @@ function renderEntryTiming(analysis, timing) {
     nowMs: Date.now(),
     durationMs: getIntervalMilliseconds(),
     expirySeconds: state.expirySeconds,
-    feedStatus: state.provider === "biquote" && state.connected ? "LIVE" : "SNAPSHOT",
+    feedStatus: state.provider === "siftingio" && state.connected ? "LIVE" : "SNAPSHOT",
     direction: analysis.direction,
     score: analysis.score
   }) || timing?.timing;
@@ -772,15 +681,15 @@ function renderICTDiagnostics(candles) {
 /* SIGNAL DISPLAY */
 
 function updateSignalAnalysis() {
-  if (state.provider !== "biquote" || state.market !== "forex") {
+  if (state.provider !== "siftingio" || state.market !== "forex") {
     setText("signalDirection","WAIT"); setText("signalReason","Forex market data is unavailable."); return;
   }
 
   const rawAnalysis = analyseCandles();
   const timing = getTimingState();
-  const feedStatus = state.provider === "biquote" && state.connected ? "LIVE" : "SNAPSHOT";
+  const feedStatus = state.provider === "siftingio" && state.connected ? "LIVE" : "SNAPSHOT";
   const mtfFresh = state.mtfSignalResult && state.mtfSignalResult.symbol === state.symbol &&
-    Date.now() - state.mtfSignalResult.checkedAt <= 120000;
+    Date.now() - state.mtfSignalResult.checkedAt <= 3600000;
   const mtfConfirmed = Boolean(mtfFresh && state.mtfSignalResult.direction !== "WAIT" &&
     state.mtfSignalResult.direction === rawAnalysis.direction);
   const quality = window.SUPER_ONE_SIGNAL_QUALITY?.evaluate({
@@ -872,8 +781,8 @@ function updateSignalAnalysis() {
     direction: displayDirection, score: analysis.score, phase: timing.phase,
     symbol: state.symbol, timeframe: state.interval, expirySeconds: state.expirySeconds,
     candleTime: state.candles[state.candles.length - 1]?.time ?? null,
-    feedStatus: state.provider === "biquote" && state.connected ? "LIVE" :
-      state.provider === "biquote" && String($("connectionStatus")?.textContent || "").includes("SNAPSHOT") ? "SNAPSHOT" : "STALE",
+    feedStatus: state.provider === "siftingio" && state.connected ? "LIVE" :
+      state.provider === "siftingio" && String($("connectionStatus")?.textContent || "").includes("SNAPSHOT") ? "SNAPSHOT" : "STALE",
     feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
     candleCount: state.candles.filter(c => c.closed).length,
     mtfConfirmed,
@@ -930,14 +839,14 @@ function recordSignal(analysis, candle) {
 
   const mtfFresh = state.mtfSignalResult &&
     state.mtfSignalResult.symbol === state.symbol &&
-    Date.now() - state.mtfSignalResult.checkedAt <= 120000;
+    Date.now() - state.mtfSignalResult.checkedAt <= 3600000;
   const mtfConfirmed = Boolean(mtfFresh &&
     state.mtfSignalResult.direction === analysis.direction);
   const timeframeSeconds = getIntervalMilliseconds() / 1000;
   const minimumScore = window.SUPER_ONE_SETTINGS?.get().minimumScore ?? 60;
   const eligibility = window.SUPER_ONE_PAPER_TRACKER.validateSignal({
     analysis,
-    feedStatus: state.provider === "biquote" && state.connected ? "LIVE" : "SNAPSHOT",
+    feedStatus: state.provider === "siftingio" && state.connected ? "LIVE" : "SNAPSHOT",
     feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
     candleCount: state.candles.filter(item => item.closed).length,
     mtfConfirmed,
@@ -1251,7 +1160,7 @@ function renderScannerResults(result) {
 }
 
 async function runMarketScan() {
-  if (state.provider !== "biquote") {
+  if (state.provider !== "siftingio") {
     setText("scannerStatus", "SOURCE UNAVAILABLE");
     setText("scannerMeta", "Forex-only scanner · independent indicative market feed · BUY/SELL bias requires fresh completed candles.");
     return;
@@ -1265,7 +1174,7 @@ async function runMarketScan() {
     if (button) { button.disabled = true; button.textContent = "SCANNING..."; }
     setText("scannerStatus", "SCANNING");
     try {
-      const result = await original.scan({supportedSymbols:state.supportedSymbols,timeframe:$("scannerTimeframe")?.value||"1m",limit:12});
+      const result = await original.scan({supportedSymbols:state.supportedSymbols,timeframe:$("scannerTimeframe")?.value||"1m",limit:5});
       renderScannerResults(result);
     } catch(error) {
       setText("scannerStatus","SCAN ERROR");
@@ -1281,14 +1190,14 @@ function startScannerAutoRefresh() {
   if (state.scannerTimer) clearInterval(state.scannerTimer);
   state.scannerTimer = setInterval(() => {
     if (document.visibilityState === "visible") runMarketScan();
-  }, 60000);
+  }, 3600000);
 }
 
 async function runSelectedPairMTF() {
   const button = $("runSelectedMtfButton");
   if (state.mtfSignalBusy) { state.mtfSignalQueued = true; return; }
   const requestedSymbol = state.symbol;
-  if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
+  if (state.provider !== "siftingio" || state.market !== "forex" || !state.symbol) {
     state.mtfSignalResult = null;
     setText("selectedMtfStatus", "SOURCE UNAVAILABLE");
     setText("selectedMtfDetail", "Waiting for aligned 1m, 5m, 15m, 1h, 4h and 1d Forex candle trends.");
@@ -1305,7 +1214,7 @@ async function runSelectedPairMTF() {
   setText("selectedMtfStatus", "CHECKING");
   setText("selectedMtfDetail", "Fetching completed candles for the selected instrument.");
   try {
-    const result = await window.SUPER_ONE_SCANNER.analyseSymbolMultiTimeframe(state.symbol, ["1m","5m","15m","1h","4h","1d"]);
+    const result = await window.SUPER_ONE_SCANNER.analyseSymbolMultiTimeframe(state.symbol, ["1m","5m","15m","1h","1d"]);
     if (result.symbol !== state.symbol) return;
     state.mtfSignalResult = { ...result, checkedAt: Date.now() };
     setText("selectedMtfDirection", result.direction === "CALL" ? "BUY" : result.direction === "PUT" ? "SELL" : "WAIT");
@@ -1386,7 +1295,7 @@ function renderMultiTimeframeResults(result) {
 
 async function runMultiTimeframeScan() {
   const button = $("mtfScanButton");
-  if (state.provider !== "biquote") {
+  if (state.provider !== "siftingio") {
     setText("mtfStatus", "SOURCE UNAVAILABLE");
     setText("mtfMeta", "Forex multi-timeframe scanner is loading independent Forex candles.");
     return;
@@ -1396,7 +1305,7 @@ async function runMultiTimeframeScan() {
   if(button){button.disabled=true;button.textContent="ANALYSING TIMEFRAMES...";}
   setText("mtfStatus","ANALYSING");
   try {
-    const result=await window.SUPER_ONE_SCANNER.scanMultiTimeframe({supportedSymbols:state.supportedSymbols,limit:6,timeframes:["1m","5m","15m","1h","4h","1d"]});
+    const result=await window.SUPER_ONE_SCANNER.scanMultiTimeframe({supportedSymbols:state.supportedSymbols,limit:6,timeframes:["1m","5m","15m","1h","1d"]});
     renderMultiTimeframeResults(result);
   } catch(error) {
     setText("mtfStatus","ANALYSIS ERROR");setText("mtfMeta",error.message||"Multi-timeframe data unavailable.");
@@ -1469,7 +1378,7 @@ async function runHistoricalBacktest() {
   const expirySeconds = Number($("backtestExpiry")?.value || 60);
   const timeframeSeconds = Math.floor((INTERVALS[timeframe]?.milliseconds || 0) / 1000);
   if (state.backtestBusy) return;
-  if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
+  if (state.provider !== "siftingio" || state.market !== "forex" || !state.symbol) {
     setText("backtestStatus", "SOURCE UNAVAILABLE");
     setText("backtestNote", "Forex backtesting is unavailable until valid indicative Forex historical candles are connected.");
     return;
@@ -1508,7 +1417,7 @@ async function runHistoricalBacktest() {
 
 async function runExpiryOptimization() {
   const button = $("runExpiryOptimizationButton");
-  if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
+  if (state.provider !== "siftingio" || state.market !== "forex" || !state.symbol) {
     setText("expiryOptimizationStatus", "SOURCE UNAVAILABLE");
     setText("expiryOptimizationSummary", "Expiry research requires sufficient indicative Forex historical candles.");
     return;
@@ -1589,7 +1498,7 @@ async function runWalkForwardCalibration() {
   const expirySeconds = Number($("strategyExpiry")?.value || 60);
   const timeframeSeconds = Math.floor((INTERVALS[timeframe]?.milliseconds || 0) / 1000);
   const status = $("calibrationStatus");
-  if (state.provider !== "biquote" || state.market !== "forex" || !state.symbol) {
+  if (state.provider !== "siftingio" || state.market !== "forex" || !state.symbol) {
     setText("calibrationStatus", "SOURCE UNAVAILABLE");
     setText("calibrationSummary", "Calibration requires sufficient indicative Forex historical candles.");
     return;
@@ -1656,7 +1565,7 @@ async function runWalkForwardCalibration() {
 
 async function runStrategyComparison(){
  const button=$("runStrategyButton");
- if(state.provider!=="biquote"||state.market!=="forex"||!state.symbol){
+ if(state.provider!=="siftingio"||state.market!=="forex"||!state.symbol){
   setText("strategyStatus","SOURCE UNAVAILABLE");
   setText("strategyNote","Strategy Lab requires historical Forex candles from the selected data source.");return;
  }
@@ -1666,7 +1575,7 @@ async function runStrategyComparison(){
  if(button){button.disabled=true;button.textContent="COMPARING...";}
  setText("strategyStatus","RUNNING");
  setText("strategyInstrument",state.symbol+" · "+state.interval.toUpperCase()+" · "+(Number($("strategyExpiry")?.value||60)/60)+" MIN EXPIRY");
- setText("strategySource","BiQuote indicative Forex candles · NOT VERIFIED");
+ setText("strategySource","SiftingIO indicative Forex candles · NOT VERIFIED");
  try{
   const expirySelect=$("strategyExpiry");
   const expirySeconds=Number(expirySelect?.value||60);
@@ -1734,7 +1643,7 @@ async function changeInstrument(symbol) {
 
 async function changeTimeframe(interval) {
   if (!INTERVALS[interval]) return;
-  if (state.provider === "biquote" && !["1m","5m","15m","30m","1h","4h","1d"].includes(interval)) {
+  if (state.provider === "siftingio" && !["1m","5m","15m","30m","1h","1d"].includes(interval)) {
     showNotice("Selected Forex data provider does not support " + interval + " candles.");
     return;
   }
@@ -1758,8 +1667,8 @@ function startClock() {
     );
 
     updateSignalAnalysis();
-    if (state.provider === "biquote" && state.connected && !state.mtfSignalBusy &&
-        Date.now() - state.mtfSignalLastAttempt > 120000) {
+    if (state.provider === "siftingio" && state.connected && !state.mtfSignalBusy &&
+        Date.now() - state.mtfSignalLastAttempt > 3600000) {
       runSelectedPairMTF();
     }
   }, 1000);
@@ -1770,13 +1679,13 @@ function startStaleCheck() {
 
   state.staleTimer = setInterval(() => {
     const now = Date.now();
-    if (state.provider === "biquote" && state.feedStatus === "CONNECTING" &&
+    if (state.provider === "siftingio" && state.feedStatus === "CONNECTING" &&
         state.streamConnectedAt && now - state.streamConnectedAt > CONFIG.STALE_AFTER_MS) {
       recoverStaleSocket("WebSocket connected but no first candle update arrived within the freshness window.");
       return;
     }
 
-    if (state.provider === "biquote" && state.lastStreamMessageTime) {
+    if (state.provider === "siftingio" && state.lastStreamMessageTime) {
       const age = now - state.lastStreamMessageTime;
       renderProviderHealth();
       if (age > CONFIG.STALE_AFTER_MS && state.feedStatus === "LIVE") {
@@ -1832,7 +1741,7 @@ function setupEventListeners() {
   const marketSelector=$("marketType");
   const assetSelector=$("assetSelect");
   if(providerSelector) providerSelector.addEventListener("change",()=>{
-    state.provider="biquote";
+    state.provider="siftingio";
     state.market="forex";
     if(marketSelector)marketSelector.value=state.market;
     stopSocket();
@@ -1877,9 +1786,9 @@ function setupEventListeners() {
     if($("alertToggle"))$("alertToggle").checked=saved.notifications;
     if($("soundToggle"))$("soundToggle").checked=saved.sound;
     if($("minimumScoreSelect"))$("minimumScoreSelect").value=String(saved.minimumScore);
-    if($("providerSelect"))$("providerSelect").value="biquote";
-    state.provider="biquote";
-    state.market="forex"; state.provider="biquote";
+    if($("providerSelect"))$("providerSelect").value="siftingio";
+    state.provider="siftingio";
+    state.market="forex"; state.provider="siftingio";
     if($("marketType"))$("marketType").value=state.market;
     if($("binaryExpirySelect"))$("binaryExpirySelect").value=String(saved.expirySeconds||60);
     state.expirySeconds=saved.expirySeconds||60;
@@ -1899,7 +1808,7 @@ function setupEventListeners() {
     showNotice("Device is offline. Market data will retry when network access returns.");
   });
   window.addEventListener("online", () => {
-    if (state.provider !== "biquote") return;
+    if (state.provider !== "siftingio") return;
     showNotice("Network restored. Reconnecting to the selected Forex market-data stream...");
     if (!state.supportedSymbols.length) loadMarketCatalogue();
     else changeInstrument(state.symbol);

@@ -10,20 +10,6 @@
 <title>SUPER ONE X | Forex Market Intelligence</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-<style>
-.page{display:none}.page.active{display:block}
-.bottom-nav{position:sticky;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(9,minmax(66px,1fr));overflow-x:auto;scrollbar-width:thin;gap:4px;padding:9px 5px calc(9px + env(safe-area-inset-bottom));margin:18px -10px -10px;background:#0b1220;border:1px solid #1d2b43;border-radius:14px;box-shadow:0 -8px 25px #0008}
-.nav-btn{border:0;background:transparent;color:#8292aa;padding:9px 2px;border-radius:9px;font-size:10px;font-weight:800}
-.nav-btn span{display:block;font-size:19px;margin-bottom:3px}
-.nav-btn.active{background:#12304a;color:#00e5ff}
-.page-heading{margin:18px 0 14px}
-.page-heading h2{font-size:22px}
-.page-heading p{color:#8292aa;font-size:11px;margin-top:5px}
-.page .panel{margin-bottom:14px}
-.settings-row{padding:12px 0;border-bottom:1px solid #1d2b43}
-.settings-row label{margin:0 0 7px}
-@media(min-width:800px){.bottom-nav{position:static;max-width:600px;margin:20px auto}.page.active{max-width:1200px;margin:auto}}
-</style>
 </head>
 <body>
 <div class="app-shell">
@@ -40,12 +26,8 @@
  <button class="nav-btn active" data-page="home"><span>⌂</span>HOME</button>
  <button class="nav-btn" data-page="signals"><span>↗</span>SIGNALS</button>
  <button class="nav-btn" data-page="scanner"><span>⌕</span>SCANNER</button>
- <button class="nav-btn" data-page="intel"><span>⌁</span>INTEL</button>
- <button class="nav-btn" data-page="ict"><span>⌗</span>ICT/SMC</button>
- <button class="nav-btn" data-page="strategy"><span>◎</span>STRATEGY</button>
- <button class="nav-btn" data-page="alerts"><span>◉</span>ALERTS</button>
  <button class="nav-btn" data-page="history"><span>▤</span>HISTORY</button>
- <button class="nav-btn" data-page="settings"><span>⚙</span>SETTINGS</button>
+ <button class="nav-btn" data-page="more"><span>⋯</span>MORE</button>
 </nav>
 
 <main>
@@ -65,7 +47,7 @@
  <section class="panel market-selector">
   <div class="section-heading"><div><p class="eyebrow">CONFIGURATION</p><h3>MARKET SELECTION</h3></div><span class="section-indicator">MARKET</span></div>
   <label for="providerSelect">Independent Forex data source</label>
-  <select id="providerSelect"><option value="biquote" selected>BiQuote · MT5 Forex Feed</option></select>
+  <select id="providerSelect"><option value="siftingio" selected>SiftingIO · Aggregated Forex</option></select>
   <label for="marketType">Market mode</label>
   <select id="marketType">
    <option value="forex" selected>Forex Currency Pairs</option>
@@ -82,7 +64,7 @@
    <button type="button" class="timeframe" data-timeframe="15m">15M</button>
    <button type="button" class="timeframe" data-timeframe="30m">30M</button>
    <button type="button" class="timeframe" data-timeframe="1h">1H</button>
-   <button type="button" class="timeframe" data-timeframe="4h">4H</button>
+   
    <button type="button" class="timeframe" data-timeframe="1d">1D</button>
   </div>
   <div class="chart-container" id="chart"><div class="chart-placeholder" id="chartPlaceholder"><span class="placeholder-icon">◈</span><strong>AWAITING LIVE MARKET DATA</strong><p>Connect a supported data provider.</p></div></div>
@@ -103,7 +85,7 @@
  </section>
  <section class="panel" id="brokerFeedPanel">
   <div class="section-heading"><div><p class="eyebrow">INDEPENDENT MARKET DATA</p><h3>FOREX FEED SOURCE</h3></div><strong id="brokerFeedStatus">INDICATIVE</strong></div>
-  <div class="settings-row"><strong>Primary source</strong><span>BiQuote · MetaTrader 5-derived quotes</span></div>
+  <div class="settings-row"><strong>Primary source</strong><span>SiftingIO · third-party-derived quotes</span></div>
   <div class="settings-row"><strong>Live updates</strong><span>SignalR tick stream · automatic reconnect</span></div>
   <div class="settings-row"><strong>Historical candles</strong><span>REST OHLC · 1m to 1d</span></div>
   <p class="helper-text" id="brokerFeedMessage">Independent indicative Forex quotes only. Broker-specific prices and OTC instruments are not provided.</p>
@@ -182,7 +164,7 @@
  <section class="panel scanner-panel">
   <div class="section-heading"><div><p class="eyebrow">PAIR DISCOVERY</p><h3>MULTI-PAIR SUITABILITY SCANNER</h3></div><span id="scannerStatus">STANDBY</span></div>
   <div class="settings-row"><label for="scannerTimeframe">Scanner timeframe</label>
-   <select id="scannerTimeframe"><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="4h">4 hours</option><option value="1d">1 day</option></select>
+   <select id="scannerTimeframe"><option value="1m">1 minute</option><option value="5m">5 minutes</option><option value="15m">15 minutes</option><option value="30m">30 minutes</option><option value="1h">1 hour</option><option value="1d">1 day</option></select>
   </div>
   <button type="button" class="primary-button" id="scanNowButton">SCAN TOP SUPPORTED PAIRS</button>
   <p class="helper-text" id="scannerMeta">Forex-only scanner · indicative FX data · live BUY/SELL bias requires fresh completed candles.</p>
@@ -331,7 +313,7 @@
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">SIGNAL CONFIGURATION</p><h3>ANALYSIS PREFERENCES</h3></div></div>
   <div class="settings-row"><label>Selected market</label><p class="helper-text">Change the market and instrument from the Home page.</p></div>
-  <div class="settings-row"><label>Timeframe</label><p class="helper-text">Choose 1M, 5M, 15M, 30M, 1H, 4H or 1D from the Home chart.</p></div>
+  <div class="settings-row"><label>Timeframe</label><p class="helper-text">Choose 1M, 5M, 15M, 30M, 1H or 1D from the Home chart.</p></div>
   <div class="settings-row"><label>Signal rule</label><p class="helper-text">Rule-based trend and momentum analysis. WAIT is used when conditions are not confirmed.</p></div>
   <div class="settings-row"><label>Entry checkpoint</label><p class="helper-text">Pre-candle review begins at 35 seconds remaining; final review begins at 5 seconds remaining. Entry observation is limited to the first 5 seconds of a new candle.</p></div>
  </section>
@@ -352,7 +334,7 @@
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">FOREX MARKET DATA</p><h3>FEED VERIFICATION</h3></div><span>INDICATIVE SOURCE</span></div>
-  <div class="settings-row"><strong>BiQuote MT5-derived FX feed</strong><span>LIVE STREAM SUBJECT TO CONNECTION HEALTH</span></div>
+  <div class="settings-row"><strong>SiftingIO aggregated FX feed</strong><span>LIVE STREAM SUBJECT TO CONNECTION HEALTH</span></div>
   <div class="settings-row"><strong>Broker-specific / OTC prices</strong><span>NOT PROVIDED</span></div>
   <p class="helper-text">The source provides indicative market quotes. It cannot guarantee price equality with any binary broker, especially OTC instruments.</p>
  </section>
@@ -361,12 +343,25 @@
   <p class="helper-text">Forex-only scope: independent Forex currency-pair market data. No other market category is enabled.</p>
  </section>
 </section>
+<!-- MORE TOOLS PAGE -->
+<section class="page" id="page-more">
+ <div class="page-heading"><div><p class="eyebrow">WORKSPACE</p><h2>More Tools</h2><p>Research, alerts and app configuration</p></div></div>
+ <div class="more-grid">
+  <button class="more-tile" data-page="intel"><span>⌁</span><strong>Market Intelligence</strong><small>Market structure and context</small></button>
+  <button class="more-tile" data-page="ict"><span>⌗</span><strong>ICT / SMC</strong><small>Price-action diagnostics</small></button>
+  <button class="more-tile" data-page="strategy"><span>◎</span><strong>Strategy Lab</strong><small>Walk-forward research</small></button>
+  <button class="more-tile" data-page="alerts"><span>◉</span><strong>Alerts Centre</strong><small>Signal notifications</small></button>
+  <button class="more-tile" data-page="settings"><span>⚙</span><strong>Settings</strong><small>Signal and data preferences</small></button>
+ </div>
+ <section class="panel"><p class="helper-text">Live data is restricted to the authorized Telegram account. Signals remain WAIT until fresh provider ticks and completed-candle checks pass.</p></section>
+</section>
+
 </main>
 
 <footer class="app-footer">
  <div class="footer-brand">SUPER ONE <span>X</span></div>
  <p>FOREX MARKET INTELLIGENCE PLATFORM</p>
- <p>Market data by BiQuote · indicative third-party FX quotes.</p>
+ <p>Market data by SiftingIO · aggregated indicative Forex quotes.</p>
  <p>Signals are estimates based on indicative FX data, not guaranteed outcomes.</p>
  <p>Display-only system. No broker order execution.</p>
 </footer>
@@ -374,17 +369,17 @@
 
 <script>
 (function(){
- const buttons=document.querySelectorAll(".nav-btn");
+ const navButtons=document.querySelectorAll(".nav-btn");
+ const links=document.querySelectorAll("[data-page]");
  const pages=document.querySelectorAll(".page");
  function showPage(name){
   pages.forEach(page=>page.classList.toggle("active",page.id==="page-"+name));
-  buttons.forEach(button=>button.classList.toggle("active",button.dataset.page===name));
+  navButtons.forEach(button=>button.classList.toggle("active",
+   button.dataset.page===name || (name!=="home"&&name!=="signals"&&name!=="scanner"&&name!=="history"&&button.dataset.page==="more")));
   window.scrollTo({top:0,behavior:"smooth"});
-  if(name==="home" && window.dispatchEvent){
-   window.dispatchEvent(new Event("resize"));
-  }
+  if(name==="home")window.dispatchEvent(new Event("resize"));
  }
- buttons.forEach(button=>button.addEventListener("click",()=>showPage(button.dataset.page)));
+ links.forEach(link=>link.addEventListener("click",()=>showPage(link.dataset.page)));
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>

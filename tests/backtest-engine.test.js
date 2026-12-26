@@ -45,7 +45,7 @@ test("one-minute expiry settles on the next candle close", () => {
     timeframeSeconds: 60,
     analyse: history => ({
       direction: history.length === 40 ? "CALL" : "PUT",
-      score: 65
+      score: 85
     })
   });
   assert.equal(result.candlesTested, 42);
@@ -65,7 +65,7 @@ test("two-minute expiry compares entry open with candle close two minutes later"
     expirySeconds: 120,
     timeframeSeconds: 60,
     analyse: history => history.length === 40
-      ? { direction: "CALL", score: 70 }
+      ? { direction: "CALL", score: 85 }
       : { direction: "WAIT", score: 0 }
   });
   assert.equal(result.totalSignals, 1);
@@ -83,7 +83,7 @@ test("five-minute chart supports five-minute expiry with exact close", () => {
     expirySeconds: 300,
     timeframeSeconds: 300,
     analyse: history => history.length === 40
-      ? { direction: "CALL", score: 70 }
+      ? { direction: "CALL", score: 85 }
       : { direction: "WAIT", score: 0 }
   });
   assert.equal(result.totalSignals, 1);
@@ -99,7 +99,7 @@ test("backtest skips signals when exact expiry candle is missing", () => {
     expirySeconds: 120,
     timeframeSeconds: 60,
     analyse: history => history.length === 40
-      ? { direction: "CALL", score: 70 }
+      ? { direction: "CALL", score: 85 }
       : { direction: "WAIT", score: 0 }
   });
   assert.equal(result.totalSignals, 0);

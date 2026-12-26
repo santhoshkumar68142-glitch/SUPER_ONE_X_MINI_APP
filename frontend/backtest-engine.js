@@ -25,7 +25,7 @@
     const analyse=options.analyse||scanner?.analyseCandles;
     if(typeof analyse!=="function")throw new Error("Forex signal analysis engine is unavailable.");
     const expirySteps=expirySeconds/timeframeSeconds,trades=[];
-    for(let index=99;index+expirySteps<candles.length;index++){
+    for(let index=39;index+expirySteps<candles.length;index++){
       const analysis=analyse(candles.slice(0,index+1));
       if(!analysis||!["CALL","PUT"].includes(analysis.direction)||Number(analysis.score)<Number(options.minimumScore??80))continue;
       const signalCandle=candles[index],entryCandle=candles[index+1],exitCandle=candles[index+expirySteps];

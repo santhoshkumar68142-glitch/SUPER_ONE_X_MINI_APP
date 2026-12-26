@@ -1,9 +1,9 @@
 "use strict";
 (() => {
-  function evaluate({analysis={},phase="MONITORING",feedStatus="STALE",feedAgeMs=Infinity,candleCount=0,minimumScore=60,mtfConfirmed=false}={}) {
+  function evaluate({analysis={},phase="MONITORING",feedStatus="STALE",feedAgeMs=Infinity,candleCount=0,minimumScore=80,mtfConfirmed=false}={}) {
     const direction=["CALL","PUT"].includes(analysis.direction)?analysis.direction:"WAIT";
     const score=Number(analysis.score);
-    const threshold=Number.isFinite(Number(minimumScore))?Math.min(100,Math.max(0,Number(minimumScore))):60;
+    const threshold=Number.isFinite(Number(minimumScore))?Math.min(100,Math.max(0,Number(minimumScore))):80;
     const reasons=[];
     if(feedStatus!=="LIVE")reasons.push("Fresh live Forex tick stream is unavailable");
     if(!Number.isFinite(feedAgeMs)||feedAgeMs<0||feedAgeMs>15000)reasons.push("Market update is stale or has an invalid timestamp");
