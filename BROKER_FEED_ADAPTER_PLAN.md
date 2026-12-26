@@ -8,7 +8,7 @@ Status: read-only adapter foundations implemented; live broker feeds and termina
 
 ## Objective
 
-Add broker-specific, read-only data adapters for Quotex and Pocket Option so the Mini App can consume each platform's own catalogue, candles and live price stream. Keep Binance/Coinbase as optional reference sources only. Never relabel exchange prices as broker prices.
+Maintain broker-specific, read-only Forex data adapters for Quotex DEMO and Pocket Option DEMO so the Mini App can consume each platform's own Forex catalogue, candles and live price stream. Do not use Binance/Coinbase or any other exchange feed in the active app. Never relabel unrelated market prices as broker prices.
 
 No broker order execution, account balance access, deal creation, or trade management is in scope.
 
