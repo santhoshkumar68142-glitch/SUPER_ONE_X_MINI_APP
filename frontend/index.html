@@ -72,7 +72,7 @@
   </select>
   <label for="assetSelect">Forex currency pair</label>
   <select id="assetSelect"><option value="">Waiting for provider catalogue...</option></select>
-  <p class="helper-text" id="assetInfo">Only supported six-letter Forex pairs are shown. Quotes are indicative and are not broker platforms prices.</p>
+  <p class="helper-text" id="assetInfo">Only provider-supported six-letter Forex pairs are shown. Quotes are indicative and may differ from trading platform prices.</p>
  </section>
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">MARKET MONITOR</p><h3>LIVE CANDLE CHART</h3><p class="muted" id="chartAsset">Select an instrument</p></div><div class="chart-price"><strong id="currentPrice">--</strong><span id="priceChange">Awaiting data</span></div></div>
@@ -106,7 +106,7 @@
   <div class="settings-row"><strong>Primary source</strong><span>BiQuote · MetaTrader 5-derived quotes</span></div>
   <div class="settings-row"><strong>Live updates</strong><span>SignalR tick stream · automatic reconnect</span></div>
   <div class="settings-row"><strong>Historical candles</strong><span>REST OHLC · 1m to 1d</span></div>
-  <p class="helper-text" id="brokerFeedMessage">Independent indicative Forex quotes. This source is not affiliated with Quotex or Pocket Option and does not reproduce their platform-specific prices or OTC instruments.</p>
+  <p class="helper-text" id="brokerFeedMessage">Independent indicative Forex quotes only. Broker-specific prices and OTC instruments are not provided.</p>
   <p class="helper-text" id="brokerCandlePreview">Signals remain WAIT until a fresh tick stream, valid candle history and multi-timeframe agreement are available.</p>
  </section>
 
