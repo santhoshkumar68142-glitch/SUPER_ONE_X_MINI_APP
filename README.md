@@ -1,3 +1,7 @@
+# Forex-only product scope (current requirement)
+
+SUPER ONE X is being updated in-place for Forex currency pairs only. Quotex DEMO and Pocket Option DEMO provider-returned Forex pairs are the only intended instruments. Crypto, Binance, Coinbase, stocks, commodities, indices and unrelated markets are disabled in the app UI, catalogue, scanner and signal flow. The selected pair's large live candle chart is the primary Home view, with pre-next-candle CALL/PUT/WAIT, countdown, entry window and confidence displayed below it. A provider catalogue or historical candle response is not proof of a live verified feed; signals must remain WAIT until live ticks/candles are independently matched with the same broker DEMO terminal.
+
 # SUPER_ONE_X Mini App
 
 Mobile-first Telegram Mini App for binary-market research and signal intelligence. Development is ongoing.
