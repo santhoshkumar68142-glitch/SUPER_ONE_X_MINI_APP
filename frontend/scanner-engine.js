@@ -44,7 +44,7 @@
     if(!candidates.length)throw new Error("No active Forex pairs are available to scan.");
     const rows=await mapLimit(candidates,CONCURRENCY,async symbol=>{const candles=await provider().getCandles(symbol,timeframe,100);const duration=({"1m":60000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000,"1d":86400000})[timeframe];const complete=candles.filter(c=>c.timestamp+duration<=Date.now());const a=analyseCandles(complete);const last=candles[candles.length-1];return{symbol,timeframe,lastPrice:last?.close??null,...a};});
     rows.sort((a,b)=>b.suitability-a.suitability||b.score-a.score);
-    return{source:"BiQuote MT5-derived indicative Forex feed",marketType:"FOREX",timeframe,scanned:candidates.length,available:rows.filter(x=>x.direction!=="UNAVAILABLE").length,failed:rows.filter(x=>x.direction==="UNAVAILABLE").length,scannedAt:Date.now(),rows};
+    return{source:"BiQuote aggregated indicative Forex feed",marketType:"FOREX",timeframe,scanned:candidates.length,available:rows.filter(x=>x.direction!=="UNAVAILABLE").length,failed:rows.filter(x=>x.direction==="UNAVAILABLE").length,scannedAt:Date.now(),rows};
   }
   async function scanMultiTimeframe(options={}){
     const symbols=Array.isArray(options.supportedSymbols)?options.supportedSymbols: (await provider().getProducts()).map(x=>x.id);
