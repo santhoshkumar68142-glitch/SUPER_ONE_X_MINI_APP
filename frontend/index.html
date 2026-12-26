@@ -52,7 +52,7 @@
 <!-- HOME PAGE -->
 <section class="page active" id="page-home">
  <div class="welcome-section page-heading">
-  <div><p class="eyebrow">FOREX MARKET TERMINAL</p><h2>Live Forex Dashboard</h2><p class="muted">Forex pairs only · DEMO feed status shown honestly</p></div>
+  <div><p class="eyebrow">FOREX MARKET TERMINAL</p><h2>Live Forex Dashboard</h2><p class="muted">Forex pairs only · independent indicative feed status</p></div>
   <div class="market-clock"><strong id="marketClock">--:--:--</strong><small>LOCAL TIME</small></div>
  </div>
 
@@ -118,7 +118,7 @@
    <div><span>CANDLE GAPS</span><strong id="providerHealthGaps">--</strong></div>
   </div>
   <p class="helper-text" id="providerHealthIssues">Waiting for provider data.</p>
-  <p class="helper-text">A healthy structure check does not verify broker prices. DEMO terminal comparison is still required.</p>
+  <p class="helper-text">A healthy structure check confirms candle integrity only. Compare indicative quotes against an independent reference before relying on signals.</p>
  </section>
 
 
@@ -193,7 +193,7 @@
  <section class="panel mtf-panel">
   <div class="section-heading"><div><p class="eyebrow">TREND CONFIRMATION</p><h3>MULTI-TIMEFRAME ANALYSIS</h3></div><span id="mtfStatus">STANDBY</span></div>
   <button type="button" class="primary-button" id="mtfScanButton">RUN MULTI-TIMEFRAME ANALYSIS</button>
-  <p class="helper-text" id="mtfMeta">Checks supported Forex timeframes only after verified broker candles are available.</p>
+  <p class="helper-text" id="mtfMeta">Checks supported Forex timeframes only after valid provider candles are available.</p>
   <div class="scanner-header"><span>INSTRUMENT</span><span>CONSENSUS</span><span>AGREEMENT</span></div>
   <div id="mtfList"><p class="empty-state">Run the multi-timeframe scan to compare trend alignment.</p></div>
  </section>
@@ -223,7 +223,7 @@
  <section class="panel">
   <div class="section-heading"><div><p class="eyebrow">HISTORICAL COMPARISON</p><h3>STRATEGY BENCHMARK</h3></div><span id="strategyStatus">READY</span></div>
   <div class="settings-row"><span>INSTRUMENT</span><strong id="strategyInstrument">Waiting for selection</strong></div>
-  <div class="settings-row"><span>DATA SOURCE</span><strong id="strategySource">Verified Forex DEMO candles only</strong></div>
+  <div class="settings-row"><span>DATA SOURCE</span><strong id="strategySource">Indicative Forex candles · not broker-specific</strong></div>
   <div class="settings-row"><label for="strategyExpiry">Binary expiry</label><select id="strategyExpiry"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
   <p class="helper-text">Chart timeframe follows the Home chart selection. The selected expiry must be evenly divisible by that timeframe.</p>
   <button type="button" class="primary-button" id="runStrategyButton">COMPARE STRATEGIES</button>
@@ -268,7 +268,7 @@
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">LIVE EVENT LOG</p><h3>RECENT ALERTS</h3></div><span id="alertsCentreStatus">LOCAL HISTORY</span></div>
  <div class="settings-row"><strong>TELEGRAM BOT DELIVERY</strong><span id="telegramDeliveryStatus">NOT CONFIGURED</span><p class="helper-text" id="telegramDeliveryNote">Telegram Worker endpoint is not configured.</p></div>
  <div id="alertsCentreList"><p class="empty-state">No qualifying alerts recorded yet.</p></div>
- <p class="helper-text">Alerts require the Mini App to be active and a fresh, verified Forex DEMO feed. Unverified or stale data must never trigger a live signal.</p></section>
+ <p class="helper-text">Alerts require the Mini App to be active and a fresh indicative Forex feed. Unverified or stale data must never trigger a live signal.</p></section>
  <section class="panel"><div class="section-heading"><div><p class="eyebrow">ALERT RULES</p><h3>QUALITY REQUIREMENTS</h3></div></div>
  <div class="settings-row"><strong>Feed status</strong><span>Fresh independent Forex tick stream only</span></div>
  <div class="settings-row"><strong>Direction</strong><span>BUY / SELL only; otherwise WAIT</span></div>
