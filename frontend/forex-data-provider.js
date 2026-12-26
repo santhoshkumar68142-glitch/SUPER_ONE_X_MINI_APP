@@ -65,6 +65,13 @@
     if(!signalR?.HubConnectionBuilder)throw new Error("SignalR client did not load. Check network and reload.");
     const hub=new signalR.HubConnectionBuilder().withUrl(BASE+"/hubs/tick").withAutomaticReconnect([0,2000,5000,10000,20000]).build();
     let stopped=false;
+    hub.on("ReceiveCandle",bar=>{
+      if(stopped||String(bar?.symbol||"").toUpperCase()!==symbol||String(bar?.interval||"")!==timeframe)return;
+      const timestamp=timeMs(bar.openTime);
+      const open=Number(bar.open),high=Number(bar.high),low=Number(bar.low),close=Number(bar.close);
+      if(!Number.isFinite(timestamp)||![open,high,low,close].every(Number.isFinite))return;
+      callbacks.onCandle?.({provider:"biquote",instrument:symbol,timeframe,timestamp,open,high,low,close,volume:Number(bar.tickVolume||bar.volume||0),closed:true,backfilled:bar.backfilled===true});
+    });
     hub.on("ReceiveTick",tick=>{
       if(stopped||symbolOf(tick)!==symbol)return;
       const price=Number(tick.mid??(Number(tick.bid)+Number(tick.ask))/2);
@@ -76,9 +83,9 @@
       callbacks.onTick?.({provider:"biquote",symbol,price,bid:Number(tick.bid),ask:Number(tick.ask),timestamp,source:tick.source||"BiQuote MT5-derived feed",stale:false,quoteAgeSeconds:age});
     });
     hub.onreconnecting(error=>{if(!stopped)callbacks.onStatus?.("RECONNECTING",error);});
-    hub.onreconnected(async()=>{if(stopped)return;try{await hub.invoke("Subscribe",[symbol]);callbacks.onStatus?.("CONNECTED");}catch(error){callbacks.onError?.(error);}});
+    hub.onreconnected(async()=>{if(stopped)return;try{await hub.invoke("Subscribe",[symbol]);await hub.invoke("SubscribeCandles",[symbol],timeframe);callbacks.onStatus?.("CONNECTED");}catch(error){callbacks.onError?.(error);}});
     hub.onclose(error=>{if(!stopped){callbacks.onStatus?.("DISCONNECTED",error);if(error)callbacks.onError?.(error);}});
-    hub.start().then(()=>hub.invoke("Subscribe",[symbol])).then(()=>{if(!stopped)callbacks.onStatus?.("CONNECTED");}).catch(error=>{if(!stopped){callbacks.onStatus?.("ERROR",error);callbacks.onError?.(error);}});
+    hub.start().then(()=>hub.invoke("Subscribe",[symbol])).then(()=>hub.invoke("SubscribeCandles",[symbol],timeframe)).then(()=>{if(!stopped)callbacks.onStatus?.("CONNECTED");}).catch(error=>{if(!stopped){callbacks.onStatus?.("ERROR",error);callbacks.onError?.(error);}});
     return{close(){stopped=true;hub.stop().catch(()=>{});}};
   }
   window.SUPER_ONE_FOREX_PROVIDER=Object.freeze({id:"biquote",name:"BiQuote indicative Forex feed",getProducts,getCandles,createTickerSocket,isForexSymbol});
