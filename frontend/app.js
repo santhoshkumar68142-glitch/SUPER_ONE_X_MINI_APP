@@ -834,7 +834,7 @@ function renderBrokerSignalsBlocked() {
     result.classList.add("wait");
   }
   setText("signalDirection", "WAIT");
-  setText("signalDescription", "Signal generation is blocked for this data source.");
+  setText("signalDescription", "Signal generation is waiting for a fresh live Forex feed.");
   setText("signalSymbol", "—");
   setText("signalProbability", "--/100");
   setText("buyProbability", "0/100");
@@ -948,7 +948,7 @@ function updateSignalAnalysis() {
   if (callBar) callBar.style.width = analysis.call + "%";
   if (putBar) putBar.style.width = analysis.put + "%";
 
-  setText("signalReason", displayDirection === "WAIT" ? quality.reason : analysis.reason);
+  setText("signalReason", displayDirection === "WAIT" ? quality.reason : analysis.reason + " · Indicative Forex feed, not broker-specific prices.");
 
   setText("signalExpiry", state.expirySeconds / 60 + " MIN");
   setText("engineStatus", state.candles.filter(c => c.closed).length >= 50 ? "ANALYZING" : "WARMING UP");
@@ -1347,7 +1347,7 @@ function renderScannerResults(result) {
 async function runMarketScan() {
   if (state.provider !== "biquote") {
     setText("scannerStatus", "SOURCE UNAVAILABLE");
-    setText("scannerMeta", isBrokerProvider() ? "Forex pair scanner is waiting for verified broker live data. No non-Forex markets are scanned." : "Forex-only scanner is waiting for a verified live broker feed. Crypto, stocks and commodities are disabled.");
+    setText("scannerMeta", "Forex-only scanner · independent indicative market feed · BUY/SELL bias requires fresh completed candles.");
     return;
   }
   const original = window.SUPER_ONE_SCANNER;
@@ -1828,8 +1828,8 @@ async function changeInstrument(symbol) {
 
 async function changeTimeframe(interval) {
   if (!INTERVALS[interval]) return;
-  if (state.provider === "biquote" && !["1m","5m","15m","1h","4h","1d"].includes(interval)) {
-    showNotice("Selected Forex broker does not provide " + interval + " candles. Choose 1m, 5m, 15m, 1h, 4h or 1d.");
+  if (state.provider === "biquote" && !["1m","5m","15m","30m","1h","4h","1d"].includes(interval)) {
+    showNotice("Selected Forex data provider does not support " + interval + " candles.");
     return;
   }
   state.interval = interval;
@@ -2037,7 +2037,7 @@ function setupEventListeners() {
   const marketSelector=$("marketType");
   const assetSelector=$("assetSelect");
   if(providerSelector) providerSelector.addEventListener("change",()=>{
-    state.provider=["quotex","pocket_option"].includes(providerSelector.value)?providerSelector.value:"quotex";
+    state.provider="biquote";
     const brokerMode=isBrokerProvider();
     state.market="forex";
     if(marketSelector)marketSelector.value=state.market;
