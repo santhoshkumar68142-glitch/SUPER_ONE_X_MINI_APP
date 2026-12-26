@@ -38,7 +38,8 @@
     return n < 1e12 ? n * 1000 : n;
   }
   function normalizeCandle(row, instrument, timeframe) {
-    const timestamp = timestampOf(row.timestamp ?? row.time ?? row.t ?? row.openTime ?? row.date);
+    if (Array.isArray(row)) row = { timestamp: row[0], open: row[1], high: row[2], low: row[3], close: row[4], volume: row[5] ?? 0 };
+    const timestamp = timestampOf(row.timestamp ?? row.time ?? row.ts ?? row.t ?? row.openTime ?? row.date);
     const open=Number(row.open ?? row.o), high=Number(row.high ?? row.h), low=Number(row.low ?? row.l), close=Number(row.close ?? row.c);
     const volume=Number(row.volume ?? row.v ?? 0);
     if (![timestamp,open,high,low,close,volume].every(Number.isFinite) || timestamp<=0 || Math.min(open,high,low,close)<=0 || volume<0 || high<Math.max(open,close) || low>Math.min(open,close) || high<low) return null;
@@ -78,7 +79,7 @@
     if(!isForexSymbol(instrument)) throw new Error("Only Forex currency pairs are allowed.");
     const tick=await request("/api/"+encodeURIComponent(instrument));
     const bid=Number(tick?.bid),ask=Number(tick?.ask),mid=Number(tick?.mid ?? (bid+ask)/2 ?? tick?.price);
-    const timestamp=timestampOf(tick?.timestamp ?? tick?.time ?? tick?.updatedAt ?? Date.now());
+    const timestamp=timestampOf(tick?.timestamp ?? tick?.time ?? tick?.ts ?? tick?.updatedAt ?? Date.now());
     if(!Number.isFinite(mid)||mid<=0||!Number.isFinite(timestamp)) throw new Error("BiQuote tick payload is invalid.");
     return {provider:"biquote",instrument,bid:Number.isFinite(bid)?bid:null,ask:Number.isFinite(ask)?ask:null,price:mid,timestamp,receivedAt:Date.now()};
   }
@@ -90,7 +91,7 @@
     let stopped=false;
     hub.on("ReceiveTick",tick=>{
       if(stopped||symbolOf(tick)!==instrument)return;
-      const normalized={provider:"biquote",instrument,bid:Number(tick.bid),ask:Number(tick.ask),price:Number(tick.mid ?? (Number(tick.bid)+Number(tick.ask))/2),timestamp:timestampOf(tick.timestamp ?? tick.time ?? Date.now()),receivedAt:Date.now()};
+      const normalized={provider:"biquote",instrument,bid:Number(tick.bid),ask:Number(tick.ask),price:Number(tick.mid ?? (Number(tick.bid)+Number(tick.ask))/2),timestamp:timestampOf(tick.timestamp ?? tick.time ?? tick.ts ?? Date.now()),receivedAt:Date.now()};
       if(Number.isFinite(normalized.price)&&normalized.price>0&&Number.isFinite(normalized.timestamp))callbacks.onTick?.(normalized);
     });
     hub.onreconnecting(()=>callbacks.onStatus?.("RECONNECTING"));
