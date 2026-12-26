@@ -53,8 +53,9 @@
     if(!unique.length)throw new Error("No valid "+interval+" Forex candles returned for "+symbol+".");
     return unique;
   }
-  function createTickerSocket(symbol,callbacks={}){
+  function createTickerSocket(symbol,timeframe="1m",callbacks={}){
     if(!isForexSymbol(symbol))throw new Error("Only Forex currency pairs can be streamed.");
+    if(!TIMEFRAMES.has(timeframe))throw new Error("Unsupported Forex stream timeframe: "+timeframe);
     const signalR=window.signalR;
     if(!signalR?.HubConnectionBuilder)throw new Error("SignalR client did not load. Check network and reload.");
     const hub=new signalR.HubConnectionBuilder().withUrl(BASE+"/hubs/tick").withAutomaticReconnect([0,2000,5000,10000,20000]).build();
