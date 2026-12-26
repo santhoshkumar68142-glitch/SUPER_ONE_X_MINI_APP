@@ -32,7 +32,7 @@ const INTERVALS = {
   "15m": { milliseconds: 900000, label: "15 MIN" },
   "30m": { milliseconds: 1800000, label: "30 MIN" },
   "1h": { milliseconds: 3600000, label: "1 HOUR" },
-undefined  "4h": { milliseconds: 14400000, label: "4 HOURS" },
+"4h": { milliseconds: 14400000, label: "4 HOURS" },
   "1d": { milliseconds: 86400000, label: "1 DAY" }
 };
 
