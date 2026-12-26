@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  function evaluate({analysis={},phase="MONITORING",feedStatus="STALE",feedAgeMs=Infinity,candleCount=0,minimumScore=80,mtfConfirmed=false}={}) {
+  function evaluate({analysis={},phase="MONITORING",feedStatus="STALE",feedAgeMs=Infinity,candleCount=0,minimumScore=80,mtfConfirmed=false,spreadPercent=Infinity,maxSpreadPercent=0.03}={}) {
     const direction=["CALL","PUT"].includes(analysis.direction)?analysis.direction:"WAIT";
     const score=Number(analysis.score);
     const threshold=Number.isFinite(Number(minimumScore))?Math.min(100,Math.max(0,Number(minimumScore))):80;
@@ -10,6 +10,7 @@
     if(!Number.isInteger(candleCount)||candleCount<50)reasons.push("Need at least 50 completed candles");
     if(!["CHECKPOINT","FINAL_CHECK","ENTRY_WINDOW"].includes(phase))reasons.push("Outside the pre-entry review window");
     if(mtfConfirmed!==true)reasons.push("Selected-pair multi-timeframe confirmation is missing or disagrees");
+    if(!Number.isFinite(spreadPercent)||spreadPercent<0||spreadPercent>maxSpreadPercent)reasons.push("Bid/ask spread is unavailable or above the strict limit");
     if(direction==="WAIT")reasons.push("No directional setup");
     if(!Number.isFinite(score)||score<0||score>100||score<threshold)reasons.push("Model score is invalid or below the minimum filter");
     const approved=reasons.length===0;

@@ -55,6 +55,7 @@ const state = {
   pendingPaperSignal: null,
   lastSignalCandleTime: null,
   lastMessageTime: null,
+  lastTick: null,
   lastStreamMessageTime: null,
   streamConnectedAt: null,
   connected: false,
@@ -379,7 +380,7 @@ function connectSocket(){
   try{
     socketRef=api.createTickerSocket(state.symbol,state.interval,{
       onStatus(status){if(generation!==state.socketGeneration)return;if(status==="CONNECTED"){state.streamConnectedAt=Date.now();setConnection(false,"STREAM CONNECTED · WAITING FOR FIRST TICK");}else if(status==="RECONNECTING"){state.streamConnectedAt=null;setConnection(false,"STREAM RECONNECTING");}else if(status==="MARKET_CLOSED"){state.streamConnectedAt=null;setConnection(false,"MARKET CLOSED · WAITING FOR NEXT SESSION");setText("signalDirection","WAIT");setText("signalReason","Forex market is closed; last known price is not treated as live.");updateSignalAnalysis();}else if(status==="STALE"){recoverStaleSocket("Provider quote age exceeded the live freshness limit.");}else if(status==="ERROR"||status==="DISCONNECTED"){setConnection(false,"STREAM INTERRUPTED");scheduleSocketReconnect("Forex tick stream "+status.toLowerCase());}},
-      onTick(tick){if(generation!==state.socketGeneration||state.socket!==socketRef)return;const age=Date.now()-tick.timestamp;if(age<0||age>CONFIG.STALE_AFTER_MS*2)return;state.lastMessageTime=tick.timestamp;state.lastStreamMessageTime=Date.now();state.reconnectAttempts=0;state.streamConnectedAt=null;setConnection(true,"LIVE INDICATIVE · SIFTINGIO FX");receiveLiveTick(tick);},
+      onTick(tick){if(generation!==state.socketGeneration||state.socket!==socketRef)return;const age=Date.now()-tick.timestamp;if(age<0||age>CONFIG.STALE_AFTER_MS*2)return;state.lastMessageTime=tick.timestamp;state.lastTick=tick;state.lastStreamMessageTime=Date.now();state.reconnectAttempts=0;state.streamConnectedAt=null;setConnection(true,"LIVE INDICATIVE · SIFTINGIO FX");receiveLiveTick(tick);},
       onCandle(candle){if(generation!==state.socketGeneration||state.socket!==socketRef)return;receiveProviderCandle(candle);},
       onError(error){if(generation!==state.socketGeneration)return;console.warn("Forex stream error",error);scheduleSocketReconnect("Forex stream transport error");}
     });state.socket=socketRef;
@@ -699,6 +700,8 @@ function updateSignalAnalysis() {
     feedAgeMs: state.lastMessageTime ? Date.now() - state.lastMessageTime : Infinity,
     candleCount: state.candles.filter(c => c.closed).length,
     minimumScore: window.SUPER_ONE_SETTINGS?.get().minimumScore || 80,
+    spreadPercent: state.lastTick && Number.isFinite(state.lastTick.bid) && Number.isFinite(state.lastTick.ask) && state.lastTick.price > 0 ? ((state.lastTick.ask-state.lastTick.bid)/state.lastTick.price)*100 : Infinity,
+    maxSpreadPercent: 0.03,
     mtfConfirmed
   }) || { direction: "WAIT", score: 0, reason: "Signal quality engine unavailable." };
   const analysis = { ...rawAnalysis, direction: quality.direction, score: quality.score };
@@ -1634,7 +1637,7 @@ async function runStrategyComparison(){
 
 async function changeInstrument(symbol) {
   if(!symbol||!state.supportedSymbols.includes(symbol)){showNotice("Select a Forex pair from the active provider catalogue.");return;}
-  cancelPendingPaperSignal("Instrument or chart timeframe changed before paper expiry.");state.symbol=symbol;state.mtfSignalResult=null;state.candles=[];state.lastSignalCandleTime=null;state.lastMessageTime=null;state.lastStreamMessageTime=null;stopSocket();
+  cancelPendingPaperSignal("Instrument or chart timeframe changed before paper expiry.");state.symbol=symbol;state.mtfSignalResult=null;state.candles=[];state.lastSignalCandleTime=null;state.lastTick=null;state.lastMessageTime=null;state.lastStreamMessageTime=null;stopSocket();
   if(state.snapshotTimer){clearInterval(state.snapshotTimer);state.snapshotTimer=null;}if(state.candleSeries)state.candleSeries.setData([]);
   setText("chartAsset",symbol.slice(0,3)+"/"+symbol.slice(3)+" · "+state.interval);setText("currentPrice","--");setText("signalDirection","WAIT");setText("signalProbability","--/100");setText("entryWindow","WAIT");
   setText("candleOpen","--");setText("candleHigh","--");setText("candleLow","--");setText("candleClose","--");setConnection(false,"LOADING FOREX CANDLES");
