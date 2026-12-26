@@ -49,7 +49,7 @@ The current implementation should continue to mark provider status honestly: LIV
 
 ### Dukascopy historical data
 
-- Project: https://github.com/Leo48190/dukascopy-node
+- Project: https://github.com/Leo4815162342/dukascopy-node
 - Open-source Node.js downloader for historical ticks and OHLC candles.
 - Intended use: backtesting, historical validation and offline research.
 - Not an approved real-time streaming source for live entry timing.
