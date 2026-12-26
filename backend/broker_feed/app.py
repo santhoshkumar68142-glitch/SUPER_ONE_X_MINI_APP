@@ -6,6 +6,7 @@ remains NOT_VERIFIED until catalogue and prices are compared with the broker UI.
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -18,6 +19,17 @@ from .providers.validation import TIMEFRAME_SECONDS, validate_candles, validate_
 BROKERS = ("quotex", "pocket_option")
 BOOKS = ("regular", "otc")
 TIMEFRAMES = tuple(TIMEFRAME_SECONDS)
+FOREX_CURRENCIES = set("AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNH CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL".split())
+
+
+def is_forex_symbol(symbol: str) -> bool:
+    compact = re.sub(r"[^A-Z]", "", str(symbol or "").upper())
+    if compact.endswith("OTC"):
+        compact = compact[:-3]
+    if len(compact) != 6:
+        return False
+    base, quote = compact[:3], compact[3:]
+    return base != quote and base in FOREX_CURRENCIES and quote in FOREX_CURRENCIES
 
 
 class ServiceHealth(BaseModel):
@@ -107,7 +119,7 @@ async def catalogue(broker: str, book: str) -> CatalogueResponse:
             instruments=[], message="Provider is not authenticated; no symbols are fabricated.",
         )
     try:
-        instruments = await provider.get_catalogue(book)
+        instruments = [item for item in await provider.get_catalogue(book) if is_forex_symbol(item.get("symbol", ""))]
     except Exception:
         await registry.invalidate(broker)
         return CatalogueResponse(
@@ -141,8 +153,10 @@ async def candles(
             detail="Broker provider is not authenticated; refusing to return reference or fabricated candles",
         )
     try:
+        if not is_forex_symbol(symbol):
+            raise HTTPException(status_code=404, detail="Only Forex currency pairs are supported")
         catalogue_items = await provider.get_catalogue(book)
-        if not any(item.get("symbol") == symbol for item in catalogue_items):
+        if not any(item.get("symbol") == symbol and is_forex_symbol(item.get("symbol", "")) for item in catalogue_items):
             raise HTTPException(status_code=404, detail="Symbol is not in the provider-returned catalogue")
         items = await provider.get_candles(symbol, timeframe, limit)
     except HTTPException:
