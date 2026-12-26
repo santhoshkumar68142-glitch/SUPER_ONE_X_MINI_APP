@@ -11,7 +11,7 @@
 
   function symbolOf(item) {
     if (typeof item === "string") return item.toUpperCase();
-    return String(item?.symbol || item?.ticker || item?.code || item?.name || item?.id || "").toUpperCase();
+    return String(item?.symbol || item?.ticker || item?.code || item?.name || item?.id || "").toUpperCase().replace(/[^A-Z]/g, "");
   }
   function isForexSymbol(symbol) {
     const s = String(symbol || "").replace(/[^A-Z]/g, "");
@@ -25,6 +25,8 @@
   function rowsOf(payload) {
     if (Array.isArray(payload)) return payload;
     if (Array.isArray(payload?.data)) return payload.data;
+    if (Array.isArray(payload?.candles)) return payload.candles;
+    if (Array.isArray(payload?.results)) return payload.results;
     if (Array.isArray(payload?.symbols)) return payload.symbols;
     if (Array.isArray(payload?.instruments)) return payload.instruments;
     if (Array.isArray(payload?.items)) return payload.items;
@@ -78,7 +80,7 @@
   async function getTick(instrument) {
     if(!isForexSymbol(instrument)) throw new Error("Only Forex currency pairs are allowed.");
     const tick=await request("/api/"+encodeURIComponent(instrument));
-    const bid=Number(tick?.bid),ask=Number(tick?.ask),mid=Number(tick?.mid ?? (bid+ask)/2 ?? tick?.price);
+    const bid=Number(tick?.bid),ask=Number(tick?.ask),mid=Number(tick?.mid ?? tick?.price ?? (Number.isFinite(bid)&&Number.isFinite(ask)?(bid+ask)/2:NaN));
     const timestamp=timestampOf(tick?.timestamp ?? tick?.time ?? tick?.ts ?? tick?.updatedAt ?? Date.now());
     if(!Number.isFinite(mid)||mid<=0||!Number.isFinite(timestamp)) throw new Error("BiQuote tick payload is invalid.");
     return {provider:"biquote",instrument,bid:Number.isFinite(bid)?bid:null,ask:Number.isFinite(ask)?ask:null,price:mid,timestamp,receivedAt:Date.now()};
